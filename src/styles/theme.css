@@ -1,0 +1,326 @@
+/* RTU VASSI vizuālā identitāte virs Bootstrap: krāsas, fonts un dažas rīkam specifiskas sastāvdaļas. */
+:root {
+  --rtu-green: #007a61;
+  --rtu-green-dark: #00604c;
+  --rtu-green-pale: #e6f3ef;
+  --rtu-blue: #2682c2;
+  --rtu-yellow: #f5ba29;
+  --rtu-red: #cc2626;
+  --rtu-leaf: #2b9e38;
+  --rtu-violet: #575195;
+  --rtu-orange: #f25c05;
+
+  --bs-primary: var(--rtu-green);
+  --bs-primary-rgb: 0, 122, 97;
+  --bs-link-color: var(--rtu-blue);
+  --bs-link-color-rgb: 38, 130, 194;
+  --bs-link-hover-color: #1d6aa3;
+  --bs-link-hover-color-rgb: 29, 106, 163;
+  --bs-body-font-family: Arial, Helvetica, sans-serif;
+  --bs-body-font-size: 0.9rem;
+  --bs-body-color: #000;
+  --bs-border-radius: 0.25rem;
+  --bs-border-radius-sm: 0.2rem;
+  --bs-focus-ring-color: rgba(0, 122, 97, 0.25);
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--rtu-green);
+  --bs-btn-border-color: var(--rtu-green);
+  --bs-btn-hover-bg: var(--rtu-green-dark);
+  --bs-btn-hover-border-color: var(--rtu-green-dark);
+  --bs-btn-active-bg: var(--rtu-green-dark);
+  --bs-btn-active-border-color: var(--rtu-green-dark);
+  --bs-btn-disabled-bg: var(--rtu-green);
+  --bs-btn-disabled-border-color: var(--rtu-green);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--rtu-green);
+  --bs-btn-border-color: var(--rtu-green);
+  --bs-btn-hover-bg: var(--rtu-green);
+  --bs-btn-hover-border-color: var(--rtu-green);
+  --bs-btn-active-bg: var(--rtu-green);
+  --bs-btn-active-border-color: var(--rtu-green);
+}
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--rtu-green);
+  box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+}
+.form-check-input:checked {
+  background-color: var(--rtu-green);
+  border-color: var(--rtu-green);
+}
+.form-range::-webkit-slider-thumb {
+  background-color: var(--rtu-green);
+}
+.form-range::-moz-range-thumb {
+  background-color: var(--rtu-green);
+}
+.alert-info {
+  --bs-alert-bg: var(--rtu-green-pale);
+  --bs-alert-border-color: #b9dcd2;
+  --bs-alert-color: #00503f;
+}
+
+/* Galvene un virsraksti */
+.site-header {
+  border-bottom: 4px solid var(--rtu-green);
+}
+.site-header img {
+  height: 60px;
+  width: auto;
+}
+h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--rtu-green);
+}
+h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--rtu-green);
+  margin: 1rem 0 0.5rem;
+}
+.card > h3:first-child {
+  margin-top: 0;
+}
+h4 {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--rtu-green);
+}
+.intro {
+  border-left: 4px solid var(--rtu-green);
+  line-height: 1.55;
+}
+.mod-1 {
+  color: var(--rtu-green);
+}
+.mod-2 {
+  color: var(--rtu-blue);
+}
+.mod-3 {
+  color: var(--rtu-violet);
+}
+
+/* Sākuma izvēlne */
+.menu-card {
+  border-top: 4px solid var(--rtu-green);
+  text-align: left;
+  background: #fff;
+}
+.menu-card:hover,
+.menu-card:focus-visible {
+  background: var(--rtu-green-pale);
+}
+.menu-card.mod-2 {
+  border-top-color: var(--rtu-blue);
+}
+.menu-card.mod-3 {
+  border-top-color: var(--rtu-violet);
+}
+.menu-card h3 {
+  color: inherit;
+  margin-top: 0;
+}
+
+/* Ievades lauki: automātisks režģis, jo lauku skaits un platums mainās */
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.6rem 1rem;
+  align-items: end;
+}
+.field-grid.wide {
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  align-items: start;
+}
+.field-grid.narrow {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.field-grid > .full {
+  grid-column: 1 / -1;
+}
+.field label {
+  font-size: 0.8rem;
+  margin-bottom: 0.15rem;
+}
+.unit {
+  color: var(--bs-secondary-color);
+  font-weight: 400;
+}
+.field-group-title {
+  grid-column: 1 / -1;
+  margin-top: 0.5rem;
+  padding-bottom: 0.15rem;
+  border-bottom: 1px solid var(--bs-border-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rtu-green);
+}
+.unit-card {
+  border-left: 4px solid var(--rtu-violet);
+}
+.unit-card.scenario {
+  border-left-color: var(--rtu-blue);
+}
+
+/* Pievienoto gadu saraksts */
+.chip {
+  font-size: 0.85rem;
+}
+.chip .btn-close {
+  font-size: 0.6rem;
+}
+
+/* Skaidrojuma aplītis pie lauka */
+.tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 5px;
+  border: 1px solid var(--rtu-green);
+  border-radius: 50%;
+  color: var(--rtu-green);
+  font:
+    italic 700 10px/1 Georgia,
+    serif;
+  cursor: help;
+  vertical-align: 1px;
+  background: #fff;
+  user-select: none;
+}
+.tip:hover,
+.tip:focus {
+  background: var(--rtu-green);
+  color: #fff;
+  outline: none;
+}
+#tipBox {
+  position: fixed;
+  z-index: 1080;
+  max-width: 280px;
+  background: #1d1d1b;
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  padding: 0.5rem 0.6rem;
+  border-radius: var(--bs-border-radius);
+  pointer-events: none;
+  display: none;
+}
+
+/* Tabulas un rezultāti */
+.table {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.table thead th {
+  background: var(--rtu-green);
+  color: #fff;
+  font-weight: 600;
+}
+.table .total-row > * {
+  font-weight: 700;
+  background: var(--rtu-green-pale);
+}
+.table .excluded > * {
+  opacity: 0.45;
+}
+.cat-S {
+  color: var(--rtu-blue);
+}
+.cat-E {
+  color: var(--rtu-orange);
+}
+.cat-T {
+  color: var(--rtu-green);
+}
+.cat-V {
+  color: var(--rtu-violet);
+}
+.cat-D {
+  color: #9b2226;
+}
+th.cat-S,
+th.cat-E,
+th.cat-T,
+th.cat-V,
+th.cat-D {
+  color: #fff;
+  border-bottom: 4px solid currentColor;
+}
+th.cat-S {
+  border-bottom-color: var(--rtu-blue);
+}
+th.cat-E {
+  border-bottom-color: var(--rtu-orange);
+}
+th.cat-T {
+  border-bottom-color: #2fc6a0;
+}
+th.cat-V {
+  border-bottom-color: #8f89d6;
+}
+th.cat-D {
+  border-bottom-color: #c0392b;
+}
+.band-high {
+  background: var(--rtu-leaf);
+  color: #fff;
+}
+.band-mid {
+  background: var(--rtu-yellow);
+  color: #000;
+}
+.band-low {
+  background: #c94a00;
+  color: #fff;
+}
+.band-bad {
+  background: var(--rtu-red);
+  color: #fff;
+}
+.score {
+  border-left: 6px solid var(--rtu-green);
+}
+.score .value {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.chart-box {
+  position: relative;
+  height: 300px;
+  padding: 0.75rem;
+  background: #fff;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  margin-bottom: 1rem;
+}
+.chart-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+}
+.chart-row .chart-box {
+  height: 280px;
+  margin-bottom: 0;
+}
+footer {
+  border-top: 2px solid var(--rtu-green);
+}

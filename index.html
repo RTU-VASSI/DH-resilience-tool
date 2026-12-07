@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="lv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Siltumapgādes uzņēmuma noturības novērtēšanas rīks</title>
+    <link rel="icon" type="image/png" id="favicon" href="data:," />
+  </head>
+  <body>
+    <div class="container-xl pb-5">
+      <header class="site-header d-flex flex-wrap align-items-center justify-content-between gap-3 py-3 mb-3">
+        <img src="./src/assets/rtu-logo.png" alt="RTU VASSI – Vides aizsardzības un siltuma sistēmu institūts" />
+        <img src="./src/assets/flpp-logo.png" alt="FLPP – Fundamentālo un lietišķo pētījumu projekti" />
+      </header>
+      <h1 class="mb-3">Siltumapgādes uzņēmuma noturības novērtēšanas rīks</h1>
+
+      <main>
+        <section id="menuView">
+          <div class="intro card card-body bg-body-tertiary mb-4">
+            <p>
+              „Siltumapgādes uzņēmumu noturības novērtēšanas rīks” izstrādāts, balstoties uz kompleksā indeksa metodi
+              (sk.
+              <a
+                href="https://www.oecd.org/en/publications/handbook-on-constructing-composite-indicators-methodology-and-user-guide_9789264043466-en.html"
+                target="_blank"
+                rel="noopener"
+                >OECD/JRC rokasgrāmatu</a
+              >), kas var palīdzēt centralizētās siltumapgādes (CSA) uzņēmumiem atrast optimālas stratēģijas
+              noturīgākai, efektīvākai un ilgtspējīgākai siltuma ražošanai.
+            </p>
+            <p>
+              CSA noturība ir komplekss jēdziens, tāpēc to nav iespējams definēt ar vienu skaitli. RTU VASSI komanda
+              piedāvā noturību novērtēt 3 dažādās dimensijās, izstrādājot 3 dažādus aprēķina moduļus.
+            </p>
+            <p>
+              „<span class="fw-bold mod-1">Vēsturiskās noturības attīstības</span>” modulis parāda, kā siltuma ražošanas
+              noturības kompleksais indekss attīstījies laika gaitā. CSA uzņēmums var izvēlēties, kādā laika periodā
+              novērtēt galveno rādītāju attīstību.
+            </p>
+            <p>
+              „<span class="fw-bold mod-2">Siltumapgādes tehnoloģiju noturības salīdzināšanas</span>” modulis ļauj
+              salīdzināt CSA noturību bāzes situācijā ar esošajām tehnoloģijām un pie alternatīvām siltuma ražošanas
+              tehnoloģijām. Šobrīd rīkā definētas Latvijas kontekstā plašāk pieejamās un nākotnes tehnoloģijas –
+              biomasas katli, dabasgāzes katli, siltumsūkņi un akumulācijas sistēmas.
+            </p>
+            <p>
+              „<span class="fw-bold mod-3">Noturības pie siltuma avota bojājuma</span>” modulis skaitliski novērtē, kā
+              mainās sistēmas noturība un kādi funkcionālie un ekonomiskie zaudējumi rodas, ja kāds no siltuma avotiem
+              ir bojāts un nedarbojas. CSA operators var definēt dažādus bojājuma scenārijus un novērtēt galvenos
+              rādītājus, kas ietekmē siltuma ražošanas noturību.
+            </p>
+            <p>
+              Siltumapgādes noturības rādītāji ir indikatīvi, tie var palīdzēt siltumapgādes attīstības plānošanas
+              procesā un dažādu scenāriju salīdzināšanā. Identificētie indikatori norāda uz darbības rādītājiem, kas
+              būtu jāstiprina, lai sasniegtu augstāku CSA noturību pret dažādām ārējo apstākļu izmaiņām.
+            </p>
+            <p class="small text-body-secondary border-top pt-2 mb-0">
+              Pētījums veikts Fundamentālo un lietišķo pētījumu programmas projektā „Noturības rādītāji centralizētās
+              siltumapgādes sistēmām: visaptverošs ietvars (DH INERCE)” (Nr. lzp-2023/1-0039), ko finansē Latvijas
+              Zinātņu padome.
+            </p>
+          </div>
+
+          <h2 class="mb-3">Ko vēlaties salīdzināt?</h2>
+          <div class="row row-cols-1 row-cols-md-3 g-3">
+            <div class="col">
+              <button
+                type="button"
+                class="card card-body h-100 w-100 menu-card mod-1"
+                data-action="showView"
+                data-args='["history"]'
+              >
+                <h3>Vēsturiskā noturības attīstība</h3>
+                <p class="mb-0">
+                  Salīdziniet sava CSA noturības indeksu vairāku gadu griezumā, izmantojot vēsturiskos datus.
+                </p>
+              </button>
+            </div>
+            <div class="col">
+              <button
+                type="button"
+                class="card card-body h-100 w-100 menu-card mod-2"
+                data-action="showView"
+                data-args='["tech"]'
+              >
+                <h3>Siltumapgādes tehnoloģiju noturības salīdzināšana</h3>
+                <p class="mb-0">
+                  Salīdziniet noturības kompleksā indeksa vērtību esošajai situācijai un scenārijiem ar dažādām siltuma
+                  ražošanas tehnoloģijām.
+                </p>
+              </button>
+            </div>
+            <div class="col">
+              <button
+                type="button"
+                class="card card-body h-100 w-100 menu-card mod-3"
+                data-action="showView"
+                data-args='["damage"]'
+              >
+                <h3>Noturība pie siltuma avota bojājuma</h3>
+                <p class="mb-0">
+                  Ievadiet savas katlu mājas un katlus un novērtējiet noturību, ja kāds no katliem ir bojāts.
+                </p>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section id="historyView" hidden>
+          <button type="button" class="btn btn-link px-0 mb-2" data-action="backToMenu">← Atpakaļ uz izvēlni</button>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="mb-0">Vēsturiskā noturības attīstība</h2>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="exampleBtn" data-action="toggleExample">
+              Rādīt novērtējuma piemēru
+            </button>
+          </div>
+
+          <div class="card card-body mb-3">
+            <h3>Pievienot jauna gada datus</h3>
+            <p class="small text-body-secondary">
+              Ievadiet sava CSA datus par vienu gadu, piemēram, aktuālo vai plānoto. Ar vienu gadu indeksu aprēķina pret
+              fiksētu atsauces skalu; ar vairākiem gadiem tos salīdzina savā starpā (ieteicams 3–5 gadi). Vairākus gadus
+              uzreiz var ielādēt no CSV faila. Izmainīti piemēra dati 2014.–2024. gadam pieejami ar pogu „Rādīt
+              novērtējuma piemēru”.
+            </p>
+            <div class="field mb-2 col-md-4 col-lg-3">
+              <label class="form-label" for="hy_label">Gada nosaukums vai numurs</label>
+              <input type="text" class="form-control form-control-sm" id="hy_label" placeholder="2025" />
+            </div>
+            <div class="field-grid" id="hy_fields"></div>
+            <div data-sources></div>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+              <button type="button" class="btn btn-primary" data-action="addCustomYear">Pievienot gadu</button>
+              <button type="button" class="btn btn-outline-primary" data-action="hyLoadExample">
+                Ievadīt piemēra vērtības
+              </button>
+              <button type="button" class="btn btn-outline-primary" data-action="importInputs" data-args='["hist"]'>
+                Ielādēt gadus no CSV
+              </button>
+              <button type="button" class="btn btn-outline-primary" data-action="exportInputs" data-args='["hist"]'>
+                Saglabāt gadus CSV
+              </button>
+            </div>
+            <div id="hyMsg" class="mt-2"></div>
+            <div class="d-flex flex-wrap gap-2 mt-2" id="yearChips"></div>
+          </div>
+
+          <div class="card card-body mb-3">
+            <h3>Iekļautie indikatori</h3>
+            <div class="field-grid wide" id="hist_indicatorToggles"></div>
+          </div>
+          <div class="card card-body mb-3">
+            <h3>Kategoriju svari</h3>
+            <div class="row g-3" id="hist_weightSliders"></div>
+            <div class="small text-body-secondary mt-1" id="hist_wSum"></div>
+          </div>
+
+          <div class="text-center my-4">
+            <button type="button" class="btn btn-primary" data-action="renderYearComparison">
+              Salīdzināt izvēlētos gadus
+            </button>
+          </div>
+
+          <div id="yearResultsArea"></div>
+        </section>
+
+        <section id="techView" hidden>
+          <button type="button" class="btn btn-link px-0 mb-2" data-action="backToMenu">← Atpakaļ uz izvēlni</button>
+          <h2 class="mb-3">Siltumapgādes tehnoloģiju noturības salīdzināšana</h2>
+          <div class="alert alert-info">
+            <b>1. solis:</b> ievadiet bāzes gada datus (esošā situācija). <b>2. solis:</b> pievienojiet scenārijus un
+            katram izvēlieties tehnoloģijas. Rīks aprēķina noturības kompleksā indeksa vērtību bāzei un katram
+            scenārijam.
+          </div>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <button type="button" class="btn btn-outline-primary" data-action="techLoadExample">
+              Ievadīt piemēra vērtības
+            </button>
+            <button type="button" class="btn btn-outline-primary" data-action="importInputs" data-args='["tech"]'>
+              Ielādēt ievaddatus no CSV
+            </button>
+            <button type="button" class="btn btn-outline-primary" data-action="exportInputs" data-args='["tech"]'>
+              Saglabāt ievaddatus CSV
+            </button>
+          </div>
+          <div id="techMsg"></div>
+
+          <div class="card card-body mb-3" id="baseCard">
+            <h3>1. Bāzes situācija</h3>
+            <p class="small text-body-secondary">
+              Ievadiet sava CSA datus par vienu – bāzes – gadu. 1. modulis šim nolūkam nav jāaizpilda.
+            </p>
+            <div class="field mb-2 col-md-4 col-lg-3">
+              <label class="form-label" for="a_gads">Bāzes gads</label>
+              <input type="text" class="form-control form-control-sm" id="a_gads" placeholder="2025" />
+            </div>
+            <details class="mb-3">
+              <summary>Ielādēt gatavus datus (nav obligāti)</summary>
+              <div class="row g-2 align-items-end mt-1">
+                <div class="col-md-5 field">
+                  <label class="form-label" for="base_src">Piemēra gads vai 1. modulī pievienots gads</label>
+                  <select class="form-select form-select-sm" id="base_src"></select>
+                </div>
+                <div class="col-md-auto">
+                  <button type="button" class="btn btn-sm btn-outline-primary" data-action="scnLoadBase">
+                    Ielādēt izvēlētā gada datus
+                  </button>
+                </div>
+              </div>
+              <p class="small text-body-secondary mb-0">Ielādētos datus var labot.</p>
+            </details>
+            <h3>Kopīgie dati</h3>
+            <div class="field-grid" id="sharedFields"></div>
+            <h3>Ražošanas un tehnoloģijas dati</h3>
+            <div class="field-grid" id="techFieldsA"></div>
+            <div data-sources></div>
+            <div class="mt-3">
+              <button type="button" class="btn btn-primary" data-action="scnConfirmBase">
+                Apstiprināt bāzi un turpināt
+              </button>
+            </div>
+            <div id="baseMsg" class="mt-2"></div>
+          </div>
+
+          <div class="card card-body mb-3" id="scnSection" hidden>
+            <h3>2. Scenāriji</h3>
+            <p class="small text-body-secondary">
+              Katram scenārijam izvēlieties vienu vai vairākas tehnoloģijas un pārbaudiet to parametrus. Bāze (esošā
+              situācija) tiek aprēķināta vienmēr.
+            </p>
+            <div id="scnList"></div>
+            <div>
+              <button type="button" class="btn btn-outline-primary" data-action="scnAddScenario">
+                Pievienot scenāriju
+              </button>
+            </div>
+          </div>
+
+          <div class="card card-body mb-3">
+            <h3>Iekļautie indikatori</h3>
+            <div class="field-grid wide" id="tech_indicatorToggles"></div>
+          </div>
+          <div class="card card-body mb-3">
+            <h3>Kategoriju svari</h3>
+            <div class="row g-3" id="tech_weightSliders"></div>
+            <div class="small text-body-secondary mt-1" id="tech_wSum"></div>
+          </div>
+
+          <div class="text-center my-4">
+            <button type="button" class="btn btn-primary" data-action="renderTechResults">
+              Aprēķināt noturības indeksu
+            </button>
+          </div>
+
+          <div id="techResultsArea"></div>
+        </section>
+
+        <section id="damageView" hidden>
+          <button type="button" class="btn btn-link px-0 mb-2" data-action="backToMenu">← Atpakaļ uz izvēlni</button>
+          <h2 class="mb-3">Noturība pie siltuma avota bojājuma</h2>
+          <div class="alert alert-info">
+            Šajā modulī par <b>katlu</b> saukta jebkura siltuma ražošanas iekārta, par <b>katlu māju</b> – siltuma
+            avots. Katrs scenārijs ir viena katla bojājums. Ievadiet sistēmas datus, pievienojiet katlu mājas un katlus
+            un atzīmējiet, kuru katlu bojājumus analizēt. Rīks aprēķina 13 rādītājus un trīs pakāpju matricu:
+            funkcionalitātes zudumi, ekonomiskie zaudējumi, relatīvā noturība.
+          </div>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <button type="button" class="btn btn-outline-primary" data-action="dmgLoadExample">
+              Ievadīt piemēra vērtības
+            </button>
+            <button type="button" class="btn btn-outline-primary" data-action="importInputs" data-args='["dmg"]'>
+              Ielādēt ievaddatus no CSV
+            </button>
+            <button type="button" class="btn btn-outline-primary" data-action="exportInputs" data-args='["dmg"]'>
+              Saglabāt ievaddatus CSV
+            </button>
+          </div>
+          <div id="dmgMsg"></div>
+
+          <div class="card card-body mb-3">
+            <h3>1. Sistēmas dati</h3>
+            <div class="field-grid" id="dmgSysFields"></div>
+            <h3>Siltumenerģijas gala patēriņš pa mēnešiem novērtējuma gadā (MWh)</h3>
+            <div class="field-grid narrow" id="dmgMonthly"></div>
+          </div>
+
+          <div class="card card-body mb-3">
+            <h3>2. Vidējās siltumslodzes noteikšana</h3>
+            <p class="small text-body-secondary">
+              Pieejamās jaudas rezerves īpatsvars pēc katla bojājuma ir atkarīgs no tā, kādu vidējo siltumslodzi pieņem.
+              Rezultātus var rādīt pa sezonām (rādītājs aprēķināts katrai sezonai atsevišķi) vai pēc visa gada vidējās
+              slodzes.
+            </p>
+            <div class="col-md-6 col-lg-5">
+              <select class="form-select form-select-sm" id="dmg_period" aria-label="Vidējās siltumslodzes periods">
+                <option value="seasons">Pa sezonām: ziema, pavasaris, vasara, rudens</option>
+                <option value="year">Visa gada vidējā slodze</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card card-body mb-3">
+            <h3>3. Katlu mājas un katli</h3>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-primary"
+                data-action="dmgToggleAll"
+                data-args="[true]"
+              >
+                Analizēt visus katlus
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-primary"
+                data-action="dmgToggleAll"
+                data-args="[false]"
+              >
+                Neanalizēt nevienu
+              </button>
+            </div>
+            <div id="dmgHouses"></div>
+            <div>
+              <button type="button" class="btn btn-outline-primary" data-action="dmgAddHouse">
+                Pievienot katlu māju
+              </button>
+            </div>
+            <div class="small text-body-secondary mt-3" id="dmgSummary"></div>
+          </div>
+
+          <div class="card card-body mb-3">
+            <details>
+              <summary>Metodiskie parametri un noklusējuma vērtības</summary>
+              <p class="small text-body-secondary mt-2">
+                Parasti nav jāmaina. Noklusējuma kritiskos laikus izmanto katliem, kuriem attiecīgais lauks atstāts
+                tukšs.
+              </p>
+              <div class="field-grid" id="dmgParams"></div>
+            </details>
+          </div>
+
+          <div class="card card-body mb-3">
+            <h3>Iekļautie rādītāji</h3>
+            <div class="field-grid wide" id="dmgIndToggles"></div>
+          </div>
+          <div class="card card-body mb-3">
+            <h3>Kategoriju svari</h3>
+            <div class="row g-3" id="dmgWeightSliders"></div>
+            <div class="small text-body-secondary mt-1" id="dmg_wsum"></div>
+          </div>
+
+          <div class="text-center my-4">
+            <button type="button" class="btn btn-primary" data-action="dmgRender">Aprēķināt noturību</button>
+          </div>
+
+          <div id="dmgResults"></div>
+        </section>
+      </main>
+
+      <footer class="mt-5 pt-3 small text-body-secondary text-center">
+        Siltumapgādes uzņēmuma noturības novērtēšanas rīks · RTU Vides aizsardzības un siltuma sistēmu institūts (VASSI)
+        ·
+        <span id="footVersion"></span>
+      </footer>
+    </div>
+
+    <input type="file" id="csvFile" accept=".csv,text/csv" hidden />
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

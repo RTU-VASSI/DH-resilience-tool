@@ -1,0 +1,31 @@
+{
+  "name": "csa-noturibas-riks",
+  "version": "0.14.3",
+  "description": "Siltumapgādes uzņēmuma noturības novērtēšanas rīks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:offline": "VITE_SINGLEFILE=1 vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "acorn": "^8.19.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "bootstrap": "^5.3.9",
+    "chart.js": "^4.6.3"
+  }
+}
