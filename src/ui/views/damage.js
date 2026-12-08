@@ -73,20 +73,33 @@ const BOILER_FIELDS = [
   { f: 'done', label: 'Laikā izpildītās preventīvās apkopes', unit: 'reizes/gadā', ph: '2', min: 0 },
   { f: 'auto', label: 'Automatizācijas sistēma vai attālināti nolasāma uzskaite', type: 'yn', min: 0 },
   { f: 'remote', label: 'Automātiska bojājumu noteikšana un attālināta trauksme', type: 'yn', min: 0 },
-  { f: 'detect', label: 'Automātiskas bojājuma konstatēšanas laiks', unit: 'min', ph: '5', min: 0 },
+  { f: 'detect', label: 'Vidējais bojājuma konstatēšanas laiks', unit: 'min', ph: '5', min: 0 },
   { f: 'inform', label: 'Patērētāju informēšana par bojājumu', type: 'yn', min: 0 },
-  { f: 'affected', label: 'Skarto patērētāju skaits; tukšs – aprēķina automātiski', unit: 'skaits', ph: 'automātiski' },
+  { f: 'affected', label: 'Skarto patērētāju skaits', unit: 'skaits', ph: 'aprēķina automātiski', def: true },
   { f: 'restore', label: 'Laiks līdz pilnīgai darbības atjaunošanai', unit: 'h', ph: '5', min: 0 },
-  { f: 'critDetect', label: 'Kritiskais laiks bojājuma konstatēšanai', unit: 'min', ph: 'noklusējums' },
-  { f: 'critRestore', label: 'Kritiskais laiks pilnīgai darbības atjaunošanai', unit: 'h', ph: 'noklusējums' },
+  {
+    f: 'critDetect',
+    label: 'Kritiskais laiks bojājuma konstatēšanai',
+    unit: 'min',
+    ph: 'no metodiskajiem parametriem',
+    def: true,
+  },
+  {
+    f: 'critRestore',
+    label: 'Kritiskais laiks pilnīgai darbības atjaunošanai',
+    unit: 'h',
+    ph: 'no metodiskajiem parametriem',
+    def: true,
+  },
   { f: 'svc', label: 'Iekārtu apkalpošanas izmaksas', unit: 'EUR/MW gadā', ph: '19000', min: 0 },
   {
     f: 'replace',
     label: 'Katla aizstāšanas vai pārbūves izmaksas',
     unit: 'EUR',
     ph: `jauda × ${CFG.damage.replaceCostPerMW}`,
+    def: true,
   },
-  { f: 'credit', label: 'Pieejamā kredītlīnija avārijas seku novēršanai', unit: 'EUR', ph: '0' },
+  { f: 'credit', label: 'Pieejamā kredītlīnija avārijas seku novēršanai', unit: 'EUR', ph: '0', def: true },
 ];
 const BOILER_KEYS = ['name', 'cap', 'analyze'].concat(BOILER_FIELDS.map((x) => x.f));
 const LOAD_KEYS = LOAD_FIELDS.map((f) => f.key).concat(DMG_MONTHS.map((_, i) => 'm' + (i + 1)));
@@ -267,6 +280,17 @@ export function initDamageView() {
   };
   byId('dmgScenarios').addEventListener('input', onEdit);
   byId('dmgScenarios').addEventListener('change', onEdit);
+  // noklusējuma sadaļas atvēršana saglabājas, pārzīmējot formu („toggle” neizplatās, tāpēc capture)
+  byId('dmgScenarios').addEventListener(
+    'toggle',
+    (e) => {
+      const id = e.target.dataset?.defs;
+      if (!id) return;
+      for (const s of dmgState.scenarios)
+        for (const h of s.houses) for (const b of h.boilers) if (b.id === id) b.defOpen = e.target.open;
+    },
+    true,
+  );
   renderScenarios();
 }
 
@@ -307,22 +331,30 @@ function boilerHTML(s, h, b, bi) {
   const data = (f) => ({ 'data-s': s.id, 'data-h': h.id, 'data-b': b.id, 'data-f': f });
   const at = (f) => `data-s="${s.id}" data-h="${h.id}" data-b="${b.id}" data-f="${f}"`;
   const args = (...a) => esc(JSON.stringify(a));
+  const field = (x) =>
+    x.type === 'yn'
+      ? selectField({ id: `${b.id}_${x.f}`, label: x.label, options: YES_NO, selected: b[x.f], extra: data(x.f) })
+      : numberField({
+          id: `${b.id}_${x.f}`,
+          label: x.label,
+          unit: x.unit,
+          value: b[x.f],
+          placeholder: x.ph,
+          extra: data(x.f),
+        });
+  // lauki ar noklusējuma vērtību ir atsevišķā izvēršamā sadaļā; tā ir atvērta, ja kāds no tiem aizpildīts
+  const defs = BOILER_FIELDS.filter((x) => x.def);
+  const changed = defs.filter((x) => String(b[x.f] ?? '') !== '').length;
   const fields = !b.analyze
     ? ''
-    : '<div class="field-grid mt-2">' +
-      BOILER_FIELDS.map((x) =>
-        x.type === 'yn'
-          ? selectField({ id: `${b.id}_${x.f}`, label: x.label, options: YES_NO, selected: b[x.f], extra: data(x.f) })
-          : numberField({
-              id: `${b.id}_${x.f}`,
-              label: x.label,
-              unit: x.unit,
-              value: b[x.f],
-              placeholder: x.ph,
-              extra: data(x.f),
-            }),
-      ).join('') +
-      '</div>';
+    : `<div class="field-grid mt-2">${BOILER_FIELDS.filter((x) => !x.def)
+        .map(field)
+        .join('')}</div>
+      <details class="mt-2" data-defs="${b.id}" ${changed || b.defOpen ? 'open' : ''}>
+        <summary class="small">Noklusējuma vērtības${changed ? ` (mainītas: ${changed})` : ''}</summary>
+        <p class="small text-body-secondary mt-1 mb-1">Ja lauks atstāts tukšs, rīks izmanto noklusējuma vērtību vai aprēķina to pats. Mainiet tikai tad, ja zināt precīzāku vērtību šim katlam.</p>
+        <div class="field-grid">${defs.map(field).join('')}</div>
+      </details>`;
   return `<div class="border rounded p-2 mb-2 bg-body-tertiary${b.analyze ? '' : ' opacity-75'}">
     <div class="d-flex flex-wrap gap-2 align-items-start">
       <div class="form-check mt-1">
@@ -863,24 +895,34 @@ const text = (v) => (v == null ? '' : String(v));
 
 export function dmgLoadExample() {
   clearErrors(byId('damageView'));
-  const e = DMG_EXAMPLE.sys;
-  ['year', 'funds', 'pc'].forEach((k) => (byId(SYS_FIELDS.find((f) => f.key === k).id).value = text(e[k])));
-  byId('dmg_period').value = e.period;
-  const boilers = DMG_EXAMPLE.boilers.map((b) => {
+  const e = DMG_EXAMPLE;
+  SYS_FIELDS.forEach((f) => (byId(f.id).value = text(e.shared[f.key])));
+  PARAM_FIELDS.forEach((f) => (byId(f.id).value = text(e.params[f.key] ?? CFG.damage.defaults[f.key])));
+  byId('dmg_period').value = e.shared.period;
+  const load = (l) =>
+    l
+      ? newLoad({
+          ...Object.fromEntries(LOAD_FIELDS.map((f) => [f.key, text(l[f.key])])),
+          monthly: l.monthly.map(text),
+        })
+      : newLoad();
+  const boiler = (b) => {
     const values = { name: b.name, cap: text(b.cap), analyze: b.analyze };
     BOILER_FIELDS.forEach((x) => (values[x.f] = text(b[x.f])));
     return newBoiler(values);
-  });
-  const load = newLoad({
-    qPeak: text(e.qPeak),
-    totalCap: text(e.totalCap),
-    consumers: text(e.consumers),
-    monthly: e.monthly.map(text),
-  });
-  dmgState.scenarios = [newScenario({ name: 'Esošā sistēma', load, houses: [newHouse('Katlu māja 1', boilers)] })];
+  };
+  dmgState.scenarios = e.scenarios.map((sc) =>
+    newScenario({
+      name: sc.name,
+      desc: sc.desc,
+      connected: sc.connected,
+      load: load(sc.load),
+      houses: sc.houses.map((h) => newHouse(h.name, h.boilers.map(boiler), load(h.load))),
+    }),
+  );
   renderScenarios();
   byId('dmgResults').innerHTML =
-    '<p class="small text-body-secondary">Piemēra dati ielādēti. Nospiediet „Aprēķināt noturību”. Ar „Kopēt scenāriju” var izveidot citu sistēmas variantu un salīdzināt to ar esošo.</p>';
+    '<p class="small text-body-secondary">Piemēra dati ielādēti: divas katlu mājas atsevišķos tīklos un tās pašas katlu mājas, savienotas vienā tīklā. Nospiediet „Aprēķināt noturību”.</p>';
 }
 
 // Ievaddatu saglabāšana un ielāde (CSV). Sadaļas: „sistēma” (kopīgie dati un parametri), „scenārijs N”,

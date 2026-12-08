@@ -1,5 +1,4 @@
 import { describe } from 'vitest';
-import { DMG_EXAMPLE } from '../src/data/examples.js';
 import {
   dmgCompute,
   dmgBand,
@@ -8,12 +7,13 @@ import {
   dmgComputeScenario,
   DMG_INDICATORS,
 } from '../src/calc/damage.js';
-import { check, dmgExampleBoilers, params, sysY } from './fixtures.js';
+import { check, dmgExampleBoilers, params, sysY, DMG_REF_DATA } from './fixtures.js';
 import { REF } from './reference.js';
+import { DMG_EXAMPLE } from '../src/data/examples.js';
 
 describe('Katla bojājums: kontrolvērtības', () => {
   ['winter', 'year'].forEach((period) => {
-    const res = dmgCompute(Object.assign({}, DMG_EXAMPLE.sys, { period }), dmgExampleBoilers(false), params);
+    const res = dmgCompute(Object.assign({}, DMG_REF_DATA.sys, { period }), dmgExampleBoilers(false), params);
     check(`${period}: scenāriju skaits`, 3, res.scenarios.length);
     res.scenarios.forEach((s, i) => {
       check(`${period}, ${s.label}: funkcionalitātes zudumi`, REF.damage[period].E[i], s.E);
@@ -86,7 +86,7 @@ describe('Skarto patērētāju automātisks aprēķins', () => {
 
 describe('Sistēmas scenāriji: savienoti un atsevišķi tīkli', () => {
   // izdomāti dati: divas katlu mājas
-  const months = (k) => DMG_EXAMPLE.sys.monthly.map((x) => x * k);
+  const months = (k) => DMG_REF_DATA.sys.monthly.map((x) => x * k);
   const loadA = { qPeak: 3, totalCap: 5, consumers: 30, monthly: months(1) };
   const loadB = { qPeak: 1, totalCap: 1.6, consumers: 10, monthly: months(0.3) };
   const shared = { year: 2022, funds: 66500, pc: 80 };
@@ -134,4 +134,35 @@ describe('Sistēmas scenāriji: savienoti un atsevišķi tīkli', () => {
   );
   check('Savienoti: B katla bojājums neskar patērētājus', 0, con.nets[0].results[1].res.scenarios[3].affected);
   check('Savienoti: visi 5 bojājumi', 5, con.summary.year.count);
+});
+
+describe('3. moduļa piemērs rīkā', () => {
+  const nan = (v) => (v == null ? NaN : v);
+  const toCalc = (b) => ({
+    ...b,
+    label: b.name,
+    affected: nan(b.affected),
+    replace: nan(b.replace),
+    credit: nan(b.credit),
+    critDetect: b.critDetect || DMG_EXAMPLE.params.critDetect,
+    critRestore: b.critRestore || DMG_EXAMPLE.params.critRestore,
+  });
+  const p = { ...params, ...DMG_EXAMPLE.params };
+  const res = DMG_EXAMPLE.scenarios.map((s) =>
+    dmgComputeScenario(
+      { ...s, houses: s.houses.map((h) => ({ ...h, boilers: h.boilers.map(toCalc) })) },
+      DMG_EXAMPLE.shared,
+      p,
+      ['winter', 'year'],
+    ),
+  );
+  check('Divi scenāriji', 2, res.length);
+  check('Atsevišķi: divi tīkli', 2, res[0].nets.length);
+  check('Savienoti: viens tīkls', 1, res[1].nets.length);
+  check('Abos scenārijos 6 bojājuma gadījumi', 12, res[0].summary.year.count + res[1].summary.year.count);
+  check(
+    'Relatīvā noturība ir skaitlis 0–1',
+    true,
+    res.every((r) => r.summary.year.min >= 0 && r.summary.year.max <= 1),
+  );
 });
