@@ -2,7 +2,7 @@
 // Izmainīti dati demonstrācijai; tie neatbilst konkrētai sistēmai. Tukšs lauks (null) – noklusējuma vērtība.
 export const DMG_EXAMPLE = {
   shared: {
-    year: 2016,
+    year: 2026,
     funds: 50000,
     pc: 53.36,
     period: 'year',
