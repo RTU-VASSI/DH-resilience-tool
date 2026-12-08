@@ -1,7 +1,7 @@
 {
   "name": "csa-noturibas-riks",
   "version": "0.14.3",
-  "description": "Siltumapgādes uzņēmuma noturības novērtēšanas rīks",
+  "description": "Centralizētās siltumapgādes noturības novērtēšanas rīks",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,6 +1,6 @@
-# Siltumapgādes uzņēmuma noturības novērtēšanas rīks
+# Centralizētās siltumapgādes noturības novērtēšanas rīks
 
-Rīks centralizētās siltumapgādes (CSA) uzņēmuma noturības novērtēšanai. Tas darbojas pārlūkā, dati nekur netiek sūtīti.
+Rīks centralizētās siltumapgādes (CSA) noturības novērtēšanai. Tas darbojas pārlūkā, dati nekur netiek sūtīti.
 
 Trīs moduļi:
 

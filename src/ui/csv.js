@@ -34,7 +34,7 @@ function exportMeta(title) {
   const terr =
     (document.getElementById('pop_hy_terr') || {}).value || (document.getElementById('pop_a_terr') || {}).value || '';
   return [
-    ['Rīks', 'Siltumapgādes uzņēmuma noturības novērtēšanas rīks'],
+    ['Rīks', 'Centralizētās siltumapgādes noturības novērtēšanas rīks'],
     ['Rīka versija', __APP_VERSION__],
     ['Eksporta datums', new Date().toISOString().slice(0, 10)],
     ['Modulis', title],
