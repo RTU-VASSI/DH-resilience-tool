@@ -118,10 +118,14 @@ export const TIPS = {
   'acc.peakRed':
     'Cik MW maksimālās slodzes (uzstādītās jaudas) samazinājumu dod akumulācija, ja tā aizstāj katlu jaudu. Ja tukšs – ietilpība / izlādes ilgums.',
   /* 3. modulis: sistēma */
-  dmg_year: 'Gads, par kuru ievadīti sistēmas dati.',
-  dmg_qpeak: 'Esošā maksimālā siltumslodze sistēmā, MW. Salīdzina ar pieejamo jaudu pēc katla bojājuma.',
-  dmg_totcap: 'Visu sistēmas katlu kopējā uzstādītā jauda, MW (arī to katlu, kuru bojājumu neanalizē).',
-  dmg_n: 'CSA pieslēgto patērētāju (objektu) skaits.',
+  dmg_year: 'Gads, par kuru ievadīti sistēmas dati. Kopīgs visiem scenārijiem.',
+  dmg_conn:
+    'Jā – visas scenārija katlu mājas strādā vienā siltumtīklā: katla bojājumu sedz visi tīkla katli, slodzi ievada vienu reizi visam tīklam. Nē – katrai katlu mājai ir savs tīkls: katla bojājumu sedz tikai tās pašas katlu mājas katli, slodzi un patērētājus ievada pie katras katlu mājas.',
+  dmg_qpeak:
+    'Esošā maksimālā siltumslodze tīklā, MW (savienotā tīklā – visam tīklam, citādi – katlu mājas tīklam). Salīdzina ar pieejamo jaudu pēc katla bojājuma.',
+  dmg_totcap:
+    'Tīkla katlu kopējā uzstādītā jauda, MW (arī to katlu, kuru bojājumu neanalizē). Ja tukšs – ievadīto katlu jaudu summa.',
+  dmg_n: 'Tīklam pieslēgto patērētāju (objektu) skaits. Izmanto skarto patērētāju aprēķinam.',
   dmg_funds:
     'Uzņēmuma rīcībā esošie līdzekļi avārijas seku novēršanai, EUR. Izmanto salīdzinājumā ar ekonomiskajiem zaudējumiem.',
   dmg_pc: 'Siltuma ražošanas tarifs, EUR/MWh; izmanto ekonomisko zaudējumu aprēķinā.',
@@ -133,7 +137,8 @@ export const TIPS = {
     'Ilgums (min), kas bojājuma pamanīšanai jau ir par garu. Katla faktiskais laiks tiek salīdzināts ar to: jo īsāks, jo labāk. Lieto katliem, kuriem savs laiks nav norādīts.',
   dmg_critRestore:
     'Ilgums (h), kas katla remontam jau ir par garu. Katla faktiskais laiks tiek salīdzināts ar to: jo īsāks, jo labāk. Lieto katliem, kuriem savs laiks nav norādīts.',
-  dmg_m: 'Siltuma patēriņš attiecīgajā mēnesī, MWh. No mēnešu datiem aprēķina vidējo slodzi sezonām vai visam gadam.',
+  dmg_m:
+    'Siltuma patēriņš attiecīgajā mēnesī tīklā, MWh. No mēnešu datiem aprēķina vidējo slodzi sezonām vai visam gadam.',
   /* 3. modulis: katli */
   year: 'Katla uzstādīšanas (nodošanas ekspluatācijā) gads.',
   ageLimit: 'Katla vecums gados, pēc kura tas uzskatāms par novecojušu (kritiskā robežvērtība).',
@@ -144,7 +149,7 @@ export const TIPS = {
   detect: 'Laiks (min) no bojājuma rašanās līdz tā konstatēšanai.',
   inform: 'Vai patērētāji tiks informēti par katla bojājumu (Jā = 1, Nē = 0).',
   affected:
-    'Patērētāju skaits, kas pieslēgts šai katlu mājai un kuru siltumslodzes segšana tiktu ietekmēta bojājuma gadījumā.',
+    'Patērētāju skaits, kuru siltumapgāde tiktu pārtraukta šī katla bojājuma gadījumā. Ja tukšs, rīks to aprēķina: pieslēgtie patērētāji × (maksimālā slodze − pieejamā jauda pēc bojājuma) / maksimālā slodze; ja pieejamā jauda sedz slodzi – 0. Ievadiet vērtību tikai tad, ja zināt precīzāku skaitu.',
   restore: 'Laiks (h) līdz pilnīgai darbības atjaunošanai pēc bojājuma.',
   critDetect:
     'Ilgums (min), kas šī katla bojājuma pamanīšanai jau ir par garu. Ja tukšs, lieto noklusējumu no metodisko parametru sadaļas.',

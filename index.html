@@ -260,9 +260,10 @@
           <h2 class="mb-3">Noturība pie siltuma avota bojājuma</h2>
           <div class="alert alert-info">
             Šajā modulī par <b>katlu</b> saukta jebkura siltuma ražošanas iekārta, par <b>katlu māju</b> – siltuma
-            avots. Katrs scenārijs ir viena katla bojājums. Ievadiet sistēmas datus, pievienojiet katlu mājas un katlus
-            un atzīmējiet, kuru katlu bojājumus analizēt. Rīks aprēķina 13 rādītājus un trīs pakāpju matricu:
-            funkcionalitātes zudumi, ekonomiskie zaudējumi, relatīvā noturība.
+            avots. <b>Scenārijs</b> ir sistēmas variants (piemēram, esošā sistēma, savienoti tīkli vai sistēma bez kāda
+            katla), un tajā katrs analizētais katls ir viens bojājuma gadījums. Katram scenārijam norādiet, vai katlu
+            mājas ir savienotas vienā tīklā, ievadiet slodzi un katlus. Rīks aprēķina 13 rādītājus un trīs pakāpju
+            matricu (funkcionalitātes zudumi, ekonomiskie zaudējumi, relatīvā noturība) un salīdzina scenārijus.
           </div>
           <div class="d-flex flex-wrap gap-2 mb-3">
             <button type="button" class="btn btn-outline-primary" data-action="dmgLoadExample">
@@ -278,18 +279,16 @@
           <div id="dmgMsg"></div>
 
           <div class="card card-body mb-3">
-            <h3>1. Sistēmas dati</h3>
+            <h3>1. Kopīgie dati visiem scenārijiem</h3>
             <div class="field-grid" id="dmgSysFields"></div>
-            <h3>Siltumenerģijas gala patēriņš pa mēnešiem novērtējuma gadā (MWh)</h3>
-            <div class="field-grid narrow" id="dmgMonthly"></div>
           </div>
 
           <div class="card card-body mb-3">
             <h3>2. Vidējās siltumslodzes noteikšana</h3>
             <p class="small text-body-secondary">
               Pieejamās jaudas rezerves īpatsvars pēc katla bojājuma ir atkarīgs no tā, kādu vidējo siltumslodzi pieņem.
-              Rezultātus var rādīt pa sezonām (rādītājs aprēķināts katrai sezonai atsevišķi) vai pēc visa gada vidējās
-              slodzes.
+              Rezultātus var rādīt pa sezonām (rādītājs aprēķināts katrai sezonai atsevišķi, kā arī visa gada vidējai
+              slodzei) vai tikai pēc visa gada vidējās slodzes.
             </p>
             <div class="col-md-6 col-lg-5">
               <select class="form-select form-select-sm" id="dmg_period" aria-label="Vidējās siltumslodzes periods">
@@ -300,7 +299,7 @@
           </div>
 
           <div class="card card-body mb-3">
-            <h3>3. Katlu mājas un katli</h3>
+            <h3>3. Scenāriji, katlu mājas un katli</h3>
             <div class="d-flex flex-wrap gap-2 mb-3">
               <button
                 type="button"
@@ -308,7 +307,7 @@
                 data-action="dmgToggleAll"
                 data-args="[true]"
               >
-                Analizēt visus katlus
+                Analizēt visus katlus visos scenārijos
               </button>
               <button
                 type="button"
@@ -319,13 +318,12 @@
                 Neanalizēt nevienu
               </button>
             </div>
-            <div id="dmgHouses"></div>
+            <div id="dmgScenarios"></div>
             <div>
-              <button type="button" class="btn btn-outline-primary" data-action="dmgAddHouse">
-                Pievienot katlu māju
+              <button type="button" class="btn btn-outline-primary" data-action="dmgAddScenario">
+                Pievienot scenāriju
               </button>
             </div>
-            <div class="small text-body-secondary mt-3" id="dmgSummary"></div>
           </div>
 
           <div class="card card-body mb-3">

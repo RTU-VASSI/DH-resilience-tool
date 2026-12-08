@@ -2,7 +2,14 @@
 import { CFG } from '../../data/config.js';
 import { DMG_EXAMPLE } from '../../data/examples.js';
 import { CAT_CLASS, CAT_NAMES } from '../../data/indicators.js';
-import { DMG_INDICATORS, DMG_MONTHS, DMG_PERIODS, dmgCompute, dmgDefaultWeights } from '../../calc/damage.js';
+import {
+  DMG_INDICATORS,
+  DMG_MONTHS,
+  DMG_PERIODS,
+  dmgBand,
+  dmgComputeScenario,
+  dmgDefaultWeights,
+} from '../../calc/damage.js';
 import { bySection, toNumber } from '../../io/inputCsv.js';
 import { esc, numberField, selectField, YES_NO } from '../html.js';
 import { num } from '../format.js';
@@ -14,20 +21,9 @@ import { clearErrors, showErrors, fieldError } from '../validation.js';
 
 const byId = (id) => document.getElementById(id);
 
-// min: mazākā pieļaujamā vērtība; strict: jābūt lielākam par min
+// Kopīgie dati visiem scenārijiem. min: mazākā pieļaujamā vērtība; strict: jābūt lielākam par min
 const SYS_FIELDS = [
   { key: 'year', id: 'dmg_year', label: 'Novērtējuma gads', unit: 'gads', ph: 2022, min: 1900, strict: true },
-  { key: 'qPeak', id: 'dmg_qpeak', label: 'Esošā maksimālā siltumslodze', unit: 'MW', ph: 3, min: 0, strict: true },
-  {
-    key: 'totalCap',
-    id: 'dmg_totcap',
-    label: 'Kopējā uzstādītā siltuma ražošanas jauda (visi sistēmas katli)',
-    unit: 'MW',
-    ph: 5,
-    min: 0,
-    strict: true,
-  },
-  { key: 'consumers', id: 'dmg_n', label: 'CSA pieslēgto patērētāju skaits', unit: 'skaits', ph: 30, min: 0 },
   {
     key: 'funds',
     id: 'dmg_funds',
@@ -37,6 +33,19 @@ const SYS_FIELDS = [
     min: 0,
   },
   { key: 'pc', id: 'dmg_pc', label: 'Siltuma ražošanas tarifs', unit: 'EUR/MWh', ph: 80, min: 0, strict: true },
+];
+// Tīkla slodze: scenārijam (savienots tīkls) vai katlu mājai (nesavienots tīkls). tip – skaidrojuma atslēga.
+const LOAD_FIELDS = [
+  { key: 'qPeak', tip: 'dmg_qpeak', label: 'Esošā maksimālā siltumslodze', unit: 'MW', ph: 3, min: 0, strict: true },
+  {
+    key: 'totalCap',
+    tip: 'dmg_totcap',
+    label: 'Kopējā uzstādītā siltuma ražošanas jauda',
+    unit: 'MW',
+    ph: 'katlu jaudu summa',
+    optional: true,
+  },
+  { key: 'consumers', tip: 'dmg_n', label: 'Pieslēgto patērētāju skaits', unit: 'skaits', ph: 30, min: 0 },
 ];
 const PARAM_FIELDS = [
   { key: 't', id: 'dmg_t', label: 'Pieņemtais pārtraukuma ilgums t (ekonomiskajiem zaudējumiem)', unit: 'h' },
@@ -55,7 +64,6 @@ const PARAM_FIELDS = [
   },
 ];
 const MONTH_EXAMPLE = [970, 1030, 789, 531, 159, 40, 35, 34, 139, 493, 678, 1140];
-const monthId = (i) => 'dmg_m' + i;
 
 // Katla lauki. min norādīts obligātajiem laukiem; pārējie ir neobligāti.
 const BOILER_FIELDS = [
@@ -67,7 +75,7 @@ const BOILER_FIELDS = [
   { f: 'remote', label: 'Automātiska bojājumu noteikšana un attālināta trauksme', type: 'yn', min: 0 },
   { f: 'detect', label: 'Automātiskas bojājuma konstatēšanas laiks', unit: 'min', ph: '5', min: 0 },
   { f: 'inform', label: 'Patērētāju informēšana par bojājumu', type: 'yn', min: 0 },
-  { f: 'affected', label: 'Skarto patērētāju skaits', unit: 'skaits', ph: '0', min: 0 },
+  { f: 'affected', label: 'Skarto patērētāju skaits; tukšs – aprēķina automātiski', unit: 'skaits', ph: 'automātiski' },
   { f: 'restore', label: 'Laiks līdz pilnīgai darbības atjaunošanai', unit: 'h', ph: '5', min: 0 },
   { f: 'critDetect', label: 'Kritiskais laiks bojājuma konstatēšanai', unit: 'min', ph: 'noklusējums' },
   { f: 'critRestore', label: 'Kritiskais laiks pilnīgai darbības atjaunošanai', unit: 'h', ph: 'noklusējums' },
@@ -81,18 +89,48 @@ const BOILER_FIELDS = [
   { f: 'credit', label: 'Pieejamā kredītlīnija avārijas seku novēršanai', unit: 'EUR', ph: '0' },
 ];
 const BOILER_KEYS = ['name', 'cap', 'analyze'].concat(BOILER_FIELDS.map((x) => x.f));
+const LOAD_KEYS = LOAD_FIELDS.map((f) => f.key).concat(DMG_MONTHS.map((_, i) => 'm' + (i + 1)));
 
-const dmgState = { houses: [], seq: 0 };
+// Stāvoklis: scenāriji → katlu mājas → katli. Formas lauki tiek pārzīmēti, tāpēc vērtības glabājas šeit (kā teksts).
+const dmgState = { scenarios: [], seq: 0 };
+const nextId = (p) => p + ++dmgState.seq;
+function newLoad(values = {}) {
+  const l = { monthly: Array(12).fill('') };
+  LOAD_FIELDS.forEach((f) => (l[f.key] = ''));
+  return Object.assign(l, values, { monthly: (values.monthly || l.monthly).slice() });
+}
 function newBoiler(values = {}) {
-  const b = { id: 'b' + ++dmgState.seq, name: '', cap: '', analyze: true };
+  const b = { name: '', cap: '', analyze: true };
   BOILER_FIELDS.forEach((x) => (b[x.f] = ''));
-  return Object.assign(b, values);
+  return Object.assign(b, values, { id: nextId('b') });
 }
-function newHouse(name = '', boilers = [newBoiler()]) {
-  return { id: 'h' + ++dmgState.seq, name, boilers };
+function newHouse(name = '', boilers = [newBoiler()], load = newLoad()) {
+  return { id: nextId('h'), name, boilers, load };
 }
-const findHouse = (hid) => dmgState.houses.find((h) => h.id === hid);
+function newScenario({ name = '', desc = '', connected = true, load = newLoad(), houses = [newHouse()] } = {}) {
+  return { id: nextId('s'), name, desc, connected, load, houses };
+}
+function cloneScenario(s) {
+  return newScenario({
+    name: s.name ? s.name + ' (kopija)' : '',
+    desc: s.desc,
+    connected: s.connected,
+    load: newLoad(s.load),
+    houses: s.houses.map((h) =>
+      newHouse(
+        h.name,
+        h.boilers.map((b) => newBoiler({ ...b })),
+        newLoad(h.load),
+      ),
+    ),
+  });
+}
+const findScn = (sid) => dmgState.scenarios.find((s) => s.id === sid);
+const findHouse = (sid, hid) => findScn(sid)?.houses.find((h) => h.id === hid);
 const boilerSelector = (b, f) => `[data-b="${b.id}"][data-f="${f}"]`;
+const loadId = (owner, key) => `${owner.id}_${key}`;
+const scnName = (s, si) => s.name || `Scenārijs ${si + 1}`;
+const houseName = (h, hi) => h.name || `Katlu māja ${hi + 1}`;
 
 // Rādītāju izvēle un kategoriju svari
 const DMG_CATS = [
@@ -183,45 +221,92 @@ export function initDamageView() {
   byId('dmgSysFields').innerHTML = SYS_FIELDS.map((f) =>
     numberField({ id: f.id, label: f.label, unit: f.unit, placeholder: f.ph }),
   ).join('');
-  byId('dmgMonthly').innerHTML = DMG_MONTHS.map((name, i) =>
-    numberField({ id: monthId(i), label: name, unit: 'MWh', placeholder: MONTH_EXAMPLE[i] }),
-  ).join('');
   byId('dmgParams').innerHTML = PARAM_FIELDS.map((f) =>
     numberField({ id: f.id, label: f.label, unit: f.unit, value: CFG.damage.defaults[f.key] }),
   ).join('');
   buildSelection();
-  byId('dmgSysFields').addEventListener('input', updateSummary);
-  dmgState.houses = [newHouse('', [newBoiler(), newBoiler()])];
+  dmgState.scenarios = [newScenario({ houses: [newHouse('', [newBoiler(), newBoiler()])] })];
 
-  // katlu lauki tiek pārzīmēti, tāpēc vērtības glabājas stāvoklī, nevis formā
   const onEdit = (e) => {
     const t = e.target,
-      f = t.dataset.f;
-    const h = f && findHouse(t.dataset.h);
-    if (!h) return;
-    if (f === 'hname') {
-      h.name = t.value;
+      d = t.dataset;
+    const s = d.s && findScn(d.s);
+    if (!s) return;
+    const h = d.h ? s.houses.find((x) => x.id === d.h) : null;
+    if (d.l) {
+      const load = (h || s).load,
+        m = /^m(\d+)$/.exec(d.l);
+      if (m) load.monthly[+m[1] - 1] = t.value;
+      else load[d.l] = t.value;
       return;
     }
-    const b = h.boilers.find((x) => x.id === t.dataset.b);
-    if (!b) return;
-    if (f === 'analyze') {
+    if (d.f === 'sname') s.name = t.value;
+    else if (d.f === 'sdesc') s.desc = t.value;
+    else if (d.f === 'dmg_conn') {
       if (e.type !== 'change') return;
-      b.analyze = t.checked;
-      renderHouses();
-      return;
+      s.connected = t.value === '1';
+      // vienai katlu mājai slodze ir tā pati, kas tīklam: pārnes, lai nav jāievada vēlreiz
+      if (s.houses.length === 1) {
+        const [from, to] = s.connected ? [s.houses[0], s] : [s, s.houses[0]];
+        if (loadEmpty(to.load)) to.load = newLoad(from.load);
+      }
+      renderScenarios();
+    } else if (d.f === 'hname' && h) h.name = t.value;
+    else if (h && d.b) {
+      const b = h.boilers.find((x) => x.id === d.b);
+      if (!b) return;
+      if (d.f === 'analyze') {
+        if (e.type !== 'change') return;
+        b.analyze = t.checked;
+        renderScenarios();
+        return;
+      }
+      b[d.f] = t.value;
+      if (d.f === 'cap') updateSummary(s);
     }
-    b[f] = t.value;
-    if (f === 'cap') updateSummary();
   };
-  byId('dmgHouses').addEventListener('input', onEdit);
-  byId('dmgHouses').addEventListener('change', onEdit);
-  renderHouses();
+  byId('dmgScenarios').addEventListener('input', onEdit);
+  byId('dmgScenarios').addEventListener('change', onEdit);
+  renderScenarios();
 }
 
-function boilerHTML(h, b, bi) {
-  const data = (f) => ({ 'data-h': h.id, 'data-b': b.id, 'data-f': f });
-  const at = (f) => `data-h="${h.id}" data-b="${b.id}" data-f="${f}"`;
+// Slodzes lauki: data-l – lauka atslēga stāvoklī, data-f – skaidrojuma atslēga.
+function loadHTML(s, owner) {
+  const data = (key, tip) => ({
+    'data-s': s.id,
+    'data-h': owner === s ? null : owner.id,
+    'data-l': key,
+    'data-f': tip,
+  });
+  const fields = LOAD_FIELDS.map((f) =>
+    numberField({
+      id: loadId(owner, f.key),
+      label: f.label,
+      unit: f.unit,
+      value: owner.load[f.key],
+      placeholder: f.ph,
+      extra: data(f.key, f.tip),
+    }),
+  ).join('');
+  const months = DMG_MONTHS.map((name, i) =>
+    numberField({
+      id: loadId(owner, 'm' + (i + 1)),
+      label: name,
+      unit: 'MWh',
+      value: owner.load.monthly[i],
+      placeholder: MONTH_EXAMPLE[i],
+      extra: data('m' + (i + 1), 'dmg_m'),
+    }),
+  ).join('');
+  return `<div class="field-grid">${fields}</div>
+    <div class="fw-semibold small mt-2 mb-1">Siltumenerģijas gala patēriņš pa mēnešiem (MWh)</div>
+    <div class="field-grid narrow">${months}</div>`;
+}
+
+function boilerHTML(s, h, b, bi) {
+  const data = (f) => ({ 'data-s': s.id, 'data-h': h.id, 'data-b': b.id, 'data-f': f });
+  const at = (f) => `data-s="${s.id}" data-h="${h.id}" data-b="${b.id}" data-f="${f}"`;
+  const args = (...a) => esc(JSON.stringify(a));
   const fields = !b.analyze
     ? ''
     : '<div class="field-grid mt-2">' +
@@ -251,146 +336,249 @@ function boilerHTML(h, b, bi) {
           <span class="input-group-text">MW</span>
         </div>
       </div>
-      <button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgDupBoiler" data-args='["${h.id}","${b.id}"]'>Kopēt</button>
-      <button type="button" class="btn btn-sm btn-outline-danger" data-action="dmgRemoveBoiler" data-args='["${h.id}","${b.id}"]'>Dzēst</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgDupBoiler" data-args="${args(s.id, h.id, b.id)}">Kopēt</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-action="dmgRemoveBoiler" data-args="${args(s.id, h.id, b.id)}">Dzēst</button>
     </div>
     ${fields}
   </div>`;
 }
-function renderHouses() {
-  byId('dmgHouses').innerHTML =
-    dmgState.houses
-      .map(
-        (h, hi) => `<div class="card card-body mb-3 unit-card">
-      <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-        <input type="text" class="form-control form-control-sm fw-semibold flex-grow-1 w-auto" data-h="${h.id}" data-f="hname" value="${esc(h.name)}" placeholder="Katlu māja ${hi + 1}" aria-label="Katlu mājas nosaukums">
-        <button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgToggleHouse" data-args='["${h.id}",true]'>Analizēt visus</button>
-        <button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgToggleHouse" data-args='["${h.id}",false]'>Neanalizēt nevienu</button>
-        <button type="button" class="btn btn-sm btn-outline-danger" data-action="dmgRemoveHouse" data-args='["${h.id}"]'>Dzēst katlu māju</button>
-      </div>
-      ${h.boilers.map((b, bi) => boilerHTML(h, b, bi)).join('')}
-      <div><button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgAddBoiler" data-args='["${h.id}"]'>Pievienot katlu</button></div>
-    </div>`,
-      )
-      .join('') || '<p class="small text-body-secondary">Nav pievienota neviena katlu māja.</p>';
-  updateSummary();
+function houseHTML(s, h, hi) {
+  const args = (...a) => esc(JSON.stringify(a));
+  return `<div class="card card-body mb-3 unit-card">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+      <input type="text" class="form-control form-control-sm fw-semibold flex-grow-1 w-auto" data-s="${s.id}" data-h="${h.id}" data-f="hname" value="${esc(h.name)}" placeholder="Katlu māja ${hi + 1}" aria-label="Katlu mājas nosaukums">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgToggleHouse" data-args="${args(s.id, h.id, true)}">Analizēt visus</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgToggleHouse" data-args="${args(s.id, h.id, false)}">Neanalizēt nevienu</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-action="dmgRemoveHouse" data-args="${args(s.id, h.id)}">Dzēst katlu māju</button>
+    </div>
+    ${
+      s.connected
+        ? ''
+        : `<div class="border rounded p-2 mb-2 bg-white"><div class="fw-semibold mb-1">Katlu mājas tīkla slodze un patērētāji</div>${loadHTML(s, h)}</div>`
+    }
+    ${h.boilers.map((b, bi) => boilerHTML(s, h, b, bi)).join('')}
+    <div><button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgAddBoiler" data-args="${args(s.id, h.id)}">Pievienot katlu</button></div>
+  </div>`;
 }
-function updateSummary() {
-  const all = dmgState.houses.flatMap((h) => h.boilers);
-  const cap = all.reduce((s, b) => s + (parseFloat(b.cap) || 0), 0);
-  const total = parseFloat(byId('dmg_totcap').value);
-  byId('dmgSummary').textContent =
-    `Katlu mājas: ${dmgState.houses.length} · Katli: ${all.length} · Analizējamie bojājuma scenāriji: ${all.filter((b) => b.analyze).length} · Ievadīto katlu jaudu summa: ${cap.toFixed(2)} MW` +
-    (isNaN(total) ? '' : ` · Sistēmas kopējā uzstādītā jauda: ${total.toFixed(2)} MW`);
+function scenarioHTML(s, si) {
+  const args = (...a) => esc(JSON.stringify(a));
+  const one = dmgState.scenarios.length === 1;
+  return `<div class="card card-body mb-3 unit-card scenario" id="${s.id}_card">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+      <input type="text" class="form-control fw-semibold flex-grow-1 w-auto" data-s="${s.id}" data-f="sname" value="${esc(s.name)}" placeholder="Scenārijs ${si + 1}" aria-label="Scenārija nosaukums">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgDupScenario" data-args="${args(s.id)}">Kopēt scenāriju</button>
+      ${one ? '' : `<button type="button" class="btn btn-sm btn-outline-danger" data-action="dmgRemoveScenario" data-args="${args(s.id)}">Dzēst scenāriju</button>`}
+    </div>
+    <input type="text" class="form-control form-control-sm mb-2" data-s="${s.id}" data-f="sdesc" value="${esc(s.desc)}" placeholder="Apraksts (neobligāti), piemēram, „tīkli savienoti, gāzes katls likvidēts”" aria-label="Scenārija apraksts">
+    <div class="field-grid">
+      ${selectField({
+        id: `${s.id}_conn`,
+        label: 'Vai katlu mājas ir savienotas vienā siltumtīklā?',
+        options: [
+          { value: '1', text: 'Jā – viens tīkls, kopēja siltumslodze' },
+          { value: '0', text: 'Nē – katrai katlu mājai savs tīkls un sava siltumslodze' },
+        ],
+        selected: s.connected ? '1' : '0',
+        extra: { 'data-s': s.id, 'data-f': 'dmg_conn' },
+        wrap: { class: 'field full' },
+      })}
+    </div>
+    ${
+      s.connected
+        ? `<div class="border rounded p-2 my-2 bg-white"><div class="fw-semibold mb-1">Tīkla slodze un patērētāji</div>${loadHTML(s, s)}</div>`
+        : '<p class="small text-body-secondary my-2">Katla bojājumu sedz tikai tās pašas katlu mājas katli. Slodzi un patērētājus ievadiet pie katras katlu mājas.</p>'
+    }
+    <h4 class="mt-2">Katlu mājas un katli</h4>
+    ${s.houses.map((h, hi) => houseHTML(s, h, hi)).join('') || '<p class="small text-body-secondary">Nav pievienota neviena katlu māja.</p>'}
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgAddHouse" data-args="${args(s.id)}">Pievienot katlu māju</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgToggleScenario" data-args="${args(s.id, true)}">Analizēt visus katlus</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" data-action="dmgToggleScenario" data-args="${args(s.id, false)}">Neanalizēt nevienu</button>
+    </div>
+    <div class="small text-body-secondary mt-2" id="${s.id}_sum"></div>
+  </div>`;
+}
+function renderScenarios() {
+  byId('dmgScenarios').innerHTML = dmgState.scenarios.map(scenarioHTML).join('');
+  dmgState.scenarios.forEach(updateSummary);
+}
+function updateSummary(s) {
+  const all = s.houses.flatMap((h) => h.boilers);
+  const cap = all.reduce((t, b) => t + (parseFloat(b.cap) || 0), 0);
+  const el = byId(s.id + '_sum');
+  if (el)
+    el.textContent = `Katlu mājas: ${s.houses.length} · Katli: ${all.length} · Analizējamie bojājumi: ${all.filter((b) => b.analyze).length} · Ievadīto katlu jaudu summa: ${cap.toFixed(2)} MW`;
 }
 
-export function dmgAddHouse() {
-  dmgState.houses.push(newHouse());
-  renderHouses();
+export function dmgAddScenario() {
+  dmgState.scenarios.push(newScenario());
+  renderScenarios();
 }
-export function dmgRemoveHouse(hid) {
-  dmgState.houses = dmgState.houses.filter((h) => h.id !== hid);
-  renderHouses();
+export function dmgDupScenario(sid) {
+  const i = dmgState.scenarios.findIndex((s) => s.id === sid);
+  const copy = cloneScenario(dmgState.scenarios[i]);
+  dmgState.scenarios.splice(i + 1, 0, copy);
+  renderScenarios();
+  byId(copy.id + '_card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-export function dmgAddBoiler(hid) {
-  findHouse(hid).boilers.push(newBoiler());
-  renderHouses();
+export function dmgRemoveScenario(sid) {
+  dmgState.scenarios = dmgState.scenarios.filter((s) => s.id !== sid);
+  if (!dmgState.scenarios.length) dmgState.scenarios.push(newScenario());
+  renderScenarios();
 }
-export function dmgRemoveBoiler(hid, bid) {
-  const h = findHouse(hid);
+export function dmgAddHouse(sid) {
+  findScn(sid).houses.push(newHouse());
+  renderScenarios();
+}
+export function dmgRemoveHouse(sid, hid) {
+  const s = findScn(sid);
+  s.houses = s.houses.filter((h) => h.id !== hid);
+  renderScenarios();
+}
+export function dmgAddBoiler(sid, hid) {
+  findHouse(sid, hid).boilers.push(newBoiler());
+  renderScenarios();
+}
+export function dmgRemoveBoiler(sid, hid, bid) {
+  const h = findHouse(sid, hid);
   h.boilers = h.boilers.filter((b) => b.id !== bid);
-  renderHouses();
+  renderScenarios();
 }
-export function dmgDupBoiler(hid, bid) {
-  const h = findHouse(hid);
+export function dmgDupBoiler(sid, hid, bid) {
+  const h = findHouse(sid, hid);
   const i = h.boilers.findIndex((b) => b.id === bid);
   const src = h.boilers[i];
-  h.boilers.splice(i + 1, 0, newBoiler({ ...src, id: undefined, name: src.name ? src.name + ' (kopija)' : '' }));
-  h.boilers[i + 1].id = 'b' + ++dmgState.seq;
-  renderHouses();
+  h.boilers.splice(i + 1, 0, newBoiler({ ...src, name: src.name ? src.name + ' (kopija)' : '' }));
+  renderScenarios();
 }
-export function dmgToggleHouse(hid, value) {
-  findHouse(hid).boilers.forEach((b) => (b.analyze = value));
-  renderHouses();
+export function dmgToggleHouse(sid, hid, value) {
+  findHouse(sid, hid).boilers.forEach((b) => (b.analyze = value));
+  renderScenarios();
+}
+export function dmgToggleScenario(sid, value) {
+  findScn(sid).houses.forEach((h) => h.boilers.forEach((b) => (b.analyze = value)));
+  renderScenarios();
 }
 export function dmgToggleAll(value) {
-  dmgState.houses.forEach((h) => h.boilers.forEach((b) => (b.analyze = value)));
-  renderHouses();
+  dmgState.scenarios.forEach((s) => s.houses.forEach((h) => h.boilers.forEach((b) => (b.analyze = value))));
+  renderScenarios();
 }
 
-// Nolasa un pārbauda ievadi; atgriež { errors, sys, params, boilers }.
+// Nolasa un pārbauda ievadi; atgriež { errors, shared, params, scenarios } (scenāriji ar skaitļiem, kā dmgComputeScenario).
 function collect() {
   const errors = [];
-  const read = (id) => (byId(id).value === '' ? NaN : parseFloat(byId(id).value));
-  const need = (id, label, min, strict) => {
-    const v = read(id);
-    if (isNaN(v)) errors.push(fieldError(id, `Sistēmas dati: nav aizpildīts lauks „${label}”`, 'Lauks nav aizpildīts'));
+  const parse = (v) => (v === '' || v == null ? NaN : parseFloat(v));
+  const rule = (min, strict) => `jābūt ${strict ? 'lielākam par' : 'vismaz'} ${min}`;
+  const check = (v, label, min, strict, target, where) => {
+    const fail = (message, hint) => errors.push({ target, message: `${where}: ${message}`, hint });
+    if (isNaN(v)) fail(`nav aizpildīts lauks „${label}”`, 'Lauks nav aizpildīts');
     else if (strict ? v <= min : v < min) {
-      const rule = `jābūt ${strict ? 'lielākam par' : 'vismaz'} ${min}`;
-      errors.push(fieldError(id, `Sistēmas dati: „${label}” ${rule}`, rule[0].toUpperCase() + rule.slice(1)));
+      const r = rule(min, strict);
+      fail(`„${label}” ${r}`, r[0].toUpperCase() + r.slice(1));
     }
     return v;
   };
-  const sys = { period: byId('dmg_period').value };
-  SYS_FIELDS.forEach((f) => (sys[f.key] = need(f.id, f.label, f.min, !!f.strict)));
-  sys.monthly = DMG_MONTHS.map((name, i) =>
-    need(monthId(i), 'Siltumenerģijas patēriņš, ' + name.toLowerCase(), 0, true),
+  const shared = { period: byId('dmg_period').value };
+  SYS_FIELDS.forEach(
+    (f) => (shared[f.key] = check(parse(byId(f.id).value), f.label, f.min, !!f.strict, '#' + f.id, 'Kopīgie dati')),
   );
   const params = {};
-  PARAM_FIELDS.forEach((f) => (params[f.key] = need(f.id, f.label, 0, true)));
+  PARAM_FIELDS.forEach(
+    (f) => (params[f.key] = check(parse(byId(f.id).value), f.label, 0, true, '#' + f.id, 'Metodiskie parametri')),
+  );
   params.w = readWeights(errors);
 
-  const parse = (v) => (v === '' || v == null ? NaN : parseFloat(v));
-  const boilers = [];
-  dmgState.houses.forEach((h, hi) => {
-    const house = h.name || `Katlu māja ${hi + 1}`;
-    h.boilers.forEach((b, bi) => {
-      const name = b.name || `Katls ${bi + 1}`;
-      const where = `${house} / ${name}`;
-      const fail = (f, message, hint) =>
-        errors.push({ target: boilerSelector(b, f), message: `${where}: ${message}`, hint });
-      const o = { house, label: `${name} (${house})`, analyze: b.analyze, cap: parse(b.cap) };
-      if (isNaN(o.cap) || o.cap <= 0) fail('cap', 'norādiet jaudu (MW), lielāku par 0', 'Norādiet jaudu');
-      if (b.analyze) {
-        BOILER_FIELDS.forEach((x) => {
-          o[x.f] = parse(b[x.f]);
-          if (x.min == null) return;
-          if (isNaN(o[x.f]))
-            fail(
-              x.f,
-              `nav aizpildīts „${x.label}”`,
-              x.type === 'yn' ? 'Izvēlieties Jā vai Nē' : 'Lauks nav aizpildīts',
-            );
-          else if (o[x.f] < x.min)
-            fail(x.f, `„${x.label}” nevar būt mazāks par ${x.min}`, `Nevar būt mazāks par ${x.min}`);
-        });
-        if (isFinite(o.affected) && o.affected > sys.consumers) {
-          fail(
-            'affected',
-            `skarto patērētāju skaits nevar pārsniegt pieslēgto patērētāju skaitu (${sys.consumers})`,
-            `Nevar pārsniegt ${sys.consumers}`,
-          );
-        }
-        if (!(o.critDetect > 0)) o.critDetect = params.critDetect;
-        if (!(o.critRestore > 0)) o.critRestore = params.critRestore;
-      }
-      boilers.push(o);
+  const readLoad = (owner, where) => {
+    const sel = (key) => '#' + CSS.escape(loadId(owner, key));
+    const l = {};
+    LOAD_FIELDS.forEach((f) => {
+      const v = parse(owner.load[f.key]);
+      l[f.key] = f.optional ? (v > 0 ? v : NaN) : check(v, f.label, f.min, !!f.strict, sel(f.key), where);
+      if (f.optional && !isNaN(v) && v <= 0)
+        errors.push({ target: sel(f.key), message: `${where}: „${f.label}” jābūt lielākam par 0`, hint: 'Jābūt > 0' });
     });
-  });
-  const capSum = boilers.reduce((s, b) => s + (isNaN(b.cap) ? 0 : b.cap), 0);
-  if (sys.totalCap > 0 && capSum > sys.totalCap + 1e-9) {
-    errors.push(
-      fieldError(
-        'dmg_totcap',
-        `Ievadīto katlu jaudu summa (${capSum.toFixed(2)} MW) pārsniedz sistēmas kopējo uzstādīto jaudu (${sys.totalCap} MW)`,
-        'Mazāka par katlu jaudu summu',
+    l.monthly = DMG_MONTHS.map((name, i) =>
+      check(
+        parse(owner.load.monthly[i]),
+        'Siltumenerģijas patēriņš, ' + name.toLowerCase(),
+        0,
+        true,
+        sel('m' + (i + 1)),
+        where,
       ),
     );
-  }
-  if (boilers.length === 0) errors.push({ message: 'Pievienojiet vismaz vienu katlu māju ar katliem.' });
-  else if (!boilers.some((b) => b.analyze))
-    errors.push({ message: 'Atzīmējiet vismaz vienu katlu, kura bojājumu analizēt.' });
-  return { errors, sys, params, boilers };
+    return l;
+  };
+  const readBoiler = (b, bi, house, where0, consumers) => {
+    const name = b.name || `Katls ${bi + 1}`;
+    const where = `${where0} / ${name}`;
+    const fail = (f, message, hint) =>
+      errors.push({ target: boilerSelector(b, f), message: `${where}: ${message}`, hint });
+    const o = { house, label: `${name} (${house})`, analyze: b.analyze, cap: parse(b.cap) };
+    if (isNaN(o.cap) || o.cap <= 0) fail('cap', 'norādiet jaudu (MW), lielāku par 0', 'Norādiet jaudu');
+    if (b.analyze) {
+      BOILER_FIELDS.forEach((x) => {
+        o[x.f] = parse(b[x.f]);
+        if (x.min == null) return;
+        if (isNaN(o[x.f]))
+          fail(x.f, `nav aizpildīts „${x.label}”`, x.type === 'yn' ? 'Izvēlieties Jā vai Nē' : 'Lauks nav aizpildīts');
+        else if (o[x.f] < x.min)
+          fail(x.f, `„${x.label}” nevar būt mazāks par ${x.min}`, `Nevar būt mazāks par ${x.min}`);
+      });
+      if (o.affected < 0) fail('affected', 'skarto patērētāju skaits nevar būt negatīvs', 'Nevar būt negatīvs');
+      else if (o.affected > consumers)
+        fail(
+          'affected',
+          `skarto patērētāju skaits nevar pārsniegt pieslēgto patērētāju skaitu (${consumers})`,
+          `Nevar pārsniegt ${consumers}`,
+        );
+      if (!(o.critDetect > 0)) o.critDetect = params.critDetect;
+      if (!(o.critRestore > 0)) o.critRestore = params.critRestore;
+    }
+    return o;
+  };
+
+  const scenarios = dmgState.scenarios.map((s, si) => {
+    const sn = scnName(s, si);
+    const load = s.connected ? readLoad(s, sn) : null;
+    const houses = s.houses.map((h, hi) => {
+      const hn = houseName(h, hi);
+      const hl = s.connected ? null : readLoad(h, `${sn} / ${hn}`);
+      const consumers = (hl || load).consumers;
+      return {
+        name: hn,
+        load: hl,
+        boilers: h.boilers.map((b, bi) => readBoiler(b, bi, hn, `${sn} / ${hn}`, consumers)),
+      };
+    });
+    const out = { name: sn, desc: s.desc, connected: s.connected, load, houses };
+    // katlu jaudu summa nedrīkst pārsniegt tīkla kopējo uzstādīto jaudu
+    const capCheck = (owner, l, boilers, where) => {
+      const sum = boilers.reduce((t, b) => t + (isNaN(b.cap) ? 0 : b.cap), 0);
+      if (l.totalCap > 0 && sum > l.totalCap + 1e-9)
+        errors.push(
+          fieldError(
+            loadId(owner, 'totalCap'),
+            `${where}: ievadīto katlu jaudu summa (${sum.toFixed(2)} MW) pārsniedz kopējo uzstādīto jaudu (${l.totalCap} MW)`,
+            'Mazāka par katlu jaudu summu',
+          ),
+        );
+    };
+    if (s.connected)
+      capCheck(
+        s,
+        load,
+        houses.flatMap((h) => h.boilers),
+        sn,
+      );
+    else s.houses.forEach((h, hi) => capCheck(h, houses[hi].load, houses[hi].boilers, `${sn} / ${houses[hi].name}`));
+    const all = houses.flatMap((h) => h.boilers);
+    if (!all.length) errors.push({ message: `${sn}: pievienojiet vismaz vienu katlu māju ar katliem.` });
+    else if (!all.some((b) => b.analyze))
+      errors.push({ message: `${sn}: atzīmējiet vismaz vienu katlu, kura bojājumu analizēt.` });
+    return out;
+  });
+  return { errors, shared, params, scenarios };
 }
 
 function formatRaw(n, raw) {
@@ -415,7 +603,7 @@ function formatRaw(n, raw) {
     case 13:
       return pct(raw, 1);
     case 10:
-      return raw.toFixed(1);
+      return String(Math.round(raw));
     case 11:
       return raw.toFixed(2);
   }
@@ -425,15 +613,145 @@ function formatRaw(n, raw) {
 const SEASON_ORDER = ['winter', 'spring', 'summer', 'autumn'];
 const SEASON_COLOR = { winter: '#2682c2', spring: '#2b9e38', summer: '#f5ba29', autumn: '#a67d52', year: '#575195' };
 const BAND_COLOR = { high: '#2b9e38', mid: '#f5ba29', low: '#c94a00', bad: '#cc2626' };
+const SCN_COLORS = ['#2682c2', '#c94a00', '#2b9e38', '#575195', '#a67d52', '#cc2626', '#f5ba29', '#4d4d4d'];
 const TABLE = 'table table-sm table-bordered table-striped align-middle';
 const RESULT_NOTES = `<details class="small mt-2"><summary>Piezīmes par aprēķinu</summary><ol class="mt-2 mb-0">
-  <li>Kopējā uzstādītā jauda ir atsevišķs ievades parametrs, tāpēc rezultāts nav atkarīgs no tā, cik katlu bojājumi izvēlēti analīzei.</li>
+  <li>Katrs sistēmas scenārijs tiek aprēķināts atsevišķi; bojājuma gadījums ir viena katla bojājums. Kopsavilkumā parādīta zemākā un augstākā relatīvā noturība starp visiem scenārija bojājuma gadījumiem.</li>
+  <li>Ja katlu mājas ir savienotas vienā tīklā, katla bojājumu sedz visi tīkla katli, un izmanto scenārija kopējo slodzi. Ja nav savienotas, katrai katlu mājai ir sava slodze un bojājumu sedz tikai tās pašas katlu mājas katli.</li>
+  <li>Kopējā uzstādītā jauda ir atsevišķs ievades parametrs (ja tukšs – tīkla katlu jaudu summa), tāpēc rezultāts nav atkarīgs no tā, cik katlu bojājumi izvēlēti analīzei.</li>
+  <li>Ja skarto patērētāju skaits nav ievadīts, to aprēķina: pieslēgtie patērētāji × (maksimālā slodze − pieejamā jauda) / maksimālā slodze, noapaļots līdz veselam skaitlim; ja pieejamā jauda sedz maksimālo slodzi, skarto patērētāju nav.</li>
   <li>Pieejamās jaudas rezerves īpatsvars ir (pieejamā jauda − vidējā siltumslodze) / pieejamā jauda. Maksimālās siltumslodzes nodrošinājuma koeficients ir pieejamā jauda / maksimālā siltumslodze, ierobežots ar 1.</li>
-  <li>Normalizētās vērtības ir ierobežotas diapazonā 0–1.</li>
-  <li>Mēneša stundu skaits ņemts pēc novērtējuma gada kalendāra.</li>
+  <li>Normalizētās vērtības ir ierobežotas diapazonā 0–1. Mēneša stundu skaits ņemts pēc novērtējuma gada kalendāra.</li>
   <li>Katla gada ekspluatācijas un apkopes izmaksas (jauda × apkalpošanas izmaksas gadā) ir starpaprēķins; remonta koeficients ir apkalpošanas izmaksas / šīs gada izmaksas.</li>
   <li>Kritiskie laiki katram katlam ņemti no tā ievades; ja lauks tukšs, no metodiskajiem parametriem.</li>
 </ol></details>`;
+const periodLabel = (p) => DMG_PERIODS[p].label;
+const bandBadge = (r) => `<span class="badge band-${dmgBand(r).key}">${num(r, 3)}</span>`;
+const limitLines = (n) =>
+  [0.4, 0.6, 0.8].map((v, k) => ({
+    type: 'line',
+    label: k === 0 ? 'Noturības līmeņu robežas (0,4 / 0,6 / 0,8)' : '',
+    data: Array(n).fill(v),
+    borderColor: '#9e9e9e',
+    borderDash: [3, 3],
+    pointRadius: 0,
+    borderWidth: 1,
+  }));
+const chartOptions = (title, yTitle, max, legend) => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  scales: { y: { beginAtZero: true, ...(max ? { max } : {}), title: { display: true, text: yTitle } } },
+  plugins: {
+    legend: { display: legend, labels: { boxWidth: 12, filter: (item) => !!item.text } },
+    title: { display: true, text: title },
+  },
+});
+const short = (t, n = 26) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+
+// Viena tīkla rezultāti: kopsavilkums, bojājuma gadījumu tabula, diagrammas un rādītāju tabulas.
+function networkHTML(net, key, seasonal, params, jobs) {
+  const results = net.results;
+  const res0 = results[0].res;
+  const sc0 = res0.scenarios;
+  const band = (s, text) => `<span class="badge band-${s.band.key}">${text}</span>`;
+  let html = `<div class="alert alert-light border small">
+    Kopējā uzstādītā jauda ${num(res0.totalCap, 2)} MW · maksimālā slodze ${num(net.load.qPeak, 3)} MW · patērētāji ${num(net.load.consumers)} ·
+    mēneša vidējā slodze ${num(res0.qMinM, 3)}–${num(res0.qMaxM, 3)} MW ·
+    vidējā slodze: ${results.map((r) => `${periodLabel(r.p)} ${num(r.res.qPeriod, 3)} MW`).join('; ')} ·
+    maksimālie ekonomiskie zaudējumi (maksimālā slodze × t × tarifs) ${num(res0.icMax)} EUR · kritiskie ekonomiskie zaudējumi ${num(res0.icCrit)} EUR (t = ${params.t} h, t<sub>krit</sub> = ${params.tCrit} h)
+  </div>`;
+  if (!sc0.length) return html + '<p class="small text-body-secondary">Šajā tīklā nav analizējamu katlu.</p>';
+  const scenarioCell = (s) =>
+    `<td>${esc(s.label)}<span class="d-block small text-body-secondary">${num(s.cap, 2)} MW</span></td>`;
+  const affectedCell = (s) =>
+    `<td class="text-end">${num(s.affected)}${s.affectedAuto ? '' : ' <span class="small text-body-secondary">(ievadīts)</span>'}</td>`;
+  html += `<div class="table-responsive"><table class="${TABLE}"><thead>`;
+  if (seasonal) {
+    html += `<tr><th rowspan="2">Bojātais katls</th><th rowspan="2">Pieejamā jauda pēc bojājuma, MW</th><th rowspan="2">Skartie patērētāji</th>
+      ${results.map((r) => `<th colspan="3" class="text-center" style="border-bottom:3px solid ${SEASON_COLOR[r.p]}">${periodLabel(r.p)}</th>`).join('')}</tr>
+      <tr>${results.map(() => '<th>1. Funkcionalitātes zudumi (0–1)</th><th>2. Ekonomiskie zaudējumi, EUR</th><th>3. Relatīvā noturība (0–1)</th>').join('')}</tr></thead><tbody>
+      ${sc0
+        .map(
+          (s0, i) => `<tr>${scenarioCell(s0)}<td class="text-end">${num(s0.avail, 2)}</td>${affectedCell(s0)}
+        ${results
+          .map((r) => {
+            const s = r.res.scenarios[i];
+            return `<td class="text-end">${num(s.E, 3)}</td><td class="text-end">${num(s.IC)}</td><td class="text-end">${band(s, num(s.R, 3))}</td>`;
+          })
+          .join('')}</tr>`,
+        )
+        .join('')}`;
+  } else {
+    html += `<tr><th>Bojātais katls</th><th>Pieejamā jauda pēc bojājuma, MW</th><th>Skartie patērētāji</th><th>1. Funkcionalitātes zudumi (0–1)</th>
+      <th>2. Ekonomiskie zaudējumi, EUR</th><th>3. Relatīvā noturība (0–1)</th><th>Nozīme</th></tr></thead><tbody>
+      ${sc0
+        .map(
+          (
+            s,
+          ) => `<tr>${scenarioCell(s)}<td class="text-end">${num(s.avail, 2)}</td>${affectedCell(s)}<td class="text-end">${num(s.E, 3)}</td>
+        <td class="text-end">${num(s.IC)}</td><td class="text-end fw-bold">${num(s.R, 3)}</td><td>${band(s, s.band.label)}</td></tr>`,
+        )
+        .join('')}`;
+  }
+  html += '</tbody></table></div>';
+  html += `<div class="chart-row my-3">
+    <div class="chart-box"><canvas id="${key}_E"></canvas></div>
+    <div class="chart-box"><canvas id="${key}_IC"></canvas></div>
+    <div class="chart-box"><canvas id="${key}_R"></canvas></div>
+  </div>`;
+  results.forEach((r) => {
+    const sc = r.res.scenarios;
+    html += `<details class="my-2"><summary>Rādītāji: ${periodLabel(r.p)}</summary><div class="table-responsive"><table class="${TABLE}"><thead><tr><th>Nr.</th><th>Rādītājs</th><th>Kategorija</th><th>Svars</th>${sc.map((s) => `<th>${esc(s.label)}</th>`).join('')}</tr></thead><tbody>
+      ${DMG_INDICATORS.map(
+        (ind, i) => `<tr class="${r.res.weights[i] === 0 ? 'excluded' : ''}"><td>${ind.n}</td>
+          <td>${ind.name}<span class="d-block small text-body-secondary">${ind.desc}</span></td><td>${ind.cat}</td>
+          <td class="text-end">${num(r.res.weights[i], 4)}</td>
+          ${sc.map((s) => `<td class="text-end">${num(s.T[i], 3)}<span class="d-block small text-body-secondary">${formatRaw(ind.n, s.raw[i])}</span></td>`).join('')}</tr>`,
+      ).join('')}
+      <tr class="total-row"><td></td><td>Funkcionalitāte F (svērtā summa)</td><td></td><td></td>${sc.map((s) => `<td class="text-end">${num(s.F, 3)}</td>`).join('')}</tr>
+    </tbody></table></div></details>`;
+  });
+
+  const labels = sc0.map((s) => short(s.label));
+  const bars = (field, color) =>
+    results.map((r) => ({
+      type: 'bar',
+      label: seasonal ? periodLabel(r.p) : '',
+      data: r.res.scenarios.map((s) => s[field]),
+      backgroundColor: color || SEASON_COLOR[r.p],
+    }));
+  jobs.push([
+    `${key}_E`,
+    {
+      type: 'bar',
+      data: { labels, datasets: bars('E', seasonal ? null : BAND_COLOR.bad) },
+      options: chartOptions('1. Funkcionalitātes zudumi', 'indekss (0–1)', 1, seasonal),
+    },
+  ]);
+  jobs.push([
+    `${key}_IC`,
+    {
+      type: 'bar',
+      data: { labels, datasets: bars('IC', seasonal ? null : '#f25c05') },
+      options: chartOptions('2. Ekonomiskie zaudējumi', 'EUR', null, true),
+    },
+  ]);
+  const resilience = results.map((r) => ({
+    type: 'bar',
+    label: seasonal ? periodLabel(r.p) : '',
+    data: r.res.scenarios.map((s) => s.R),
+    backgroundColor: seasonal ? SEASON_COLOR[r.p] : r.res.scenarios.map((s) => BAND_COLOR[s.band.key]),
+  }));
+  jobs.push([
+    `${key}_R`,
+    {
+      type: 'bar',
+      data: { labels, datasets: [...resilience, ...limitLines(sc0.length)] },
+      options: chartOptions('3. Relatīvā noturība', 'indekss (0–1)', 1, true),
+    },
+  ]);
+  return html;
+}
 
 let charts = [];
 export function dmgRender() {
@@ -446,60 +764,33 @@ export function dmgRender() {
     showErrors(area, col.errors);
     return;
   }
-  const seasonal = col.sys.period === 'seasons';
-  const periods = seasonal ? SEASON_ORDER : ['year'];
-  const results = periods.map((p) => ({ p, res: dmgCompute({ ...col.sys, period: p }, col.boilers, col.params) }));
-  const res0 = results[0].res;
-  const sc0 = res0.scenarios;
-  const periodLabel = (p) => DMG_PERIODS[p].label;
-  const band = (s, text) => `<span class="badge band-${s.band.key}">${text}</span>`;
+  const seasonal = col.shared.period === 'seasons';
+  const periods = seasonal ? [...SEASON_ORDER, 'year'] : ['year'];
+  const shared = { year: col.shared.year, funds: col.shared.funds, pc: col.shared.pc };
+  const comp = col.scenarios.map((s) => ({ def: s, ...dmgComputeScenario(s, shared, col.params, periods) }));
+  const jobs = [];
 
-  let html = `<div class="alert alert-info">
-    <b>Sistēmas kopsavilkums.</b> Kopējā uzstādītā jauda ${num(res0.totalCap, 2)} MW · maksimālā slodze ${num(col.sys.qPeak, 3)} MW ·
-    mēneša vidējā slodze ${num(res0.qMinM, 3)}–${num(res0.qMaxM, 3)} MW ·
-    vidējā slodze: ${results.map((r) => `${periodLabel(r.p)} ${num(r.res.qPeriod, 3)} MW`).join('; ')} ·
-    IC<sub>max</sub> = Q<sub>max</sub>·t·tarifs = ${num(res0.icMax)} EUR · IC<sub>krit</sub> = ${num(res0.icCrit)} EUR (t = ${col.params.t} h, t<sub>krit</sub> = ${col.params.tCrit} h)
-  </div>`;
-
-  html += `<h3>Rezultāti pa bojājuma scenārijiem (${sc0.length})</h3><div class="table-responsive"><table class="${TABLE}"><thead>`;
-  const scenarioCell = (s) =>
-    `<td>${esc(s.label)}<span class="d-block small text-body-secondary">${num(s.cap, 2)} MW</span></td>`;
-  if (seasonal) {
-    html += `<tr><th rowspan="2">Bojātais katls</th><th rowspan="2">Pieejamā jauda pēc bojājuma, MW</th>
-      ${periods.map((p) => `<th colspan="3" class="text-center" style="border-bottom:3px solid ${SEASON_COLOR[p]}">${periodLabel(p)}</th>`).join('')}</tr>
-      <tr>${periods.map(() => '<th>1. Zudumi</th><th>2. IC, EUR</th><th>3. Noturība R</th>').join('')}</tr></thead><tbody>
-      ${sc0
-        .map(
-          (s0, i) => `<tr>${scenarioCell(s0)}<td class="text-end">${num(s0.avail, 2)}</td>
-        ${results
-          .map((r) => {
-            const s = r.res.scenarios[i];
-            return `<td class="text-end">${num(s.E, 3)}</td><td class="text-end">${num(s.IC)}</td><td class="text-end">${band(s, num(s.R, 3))}</td>`;
-          })
-          .join('')}</tr>`,
-        )
-        .join('')}`;
-  } else {
-    html += `<tr><th>Bojātais katls</th><th>Pieejamā jauda pēc bojājuma, MW</th><th>1. Funkcionalitātes zudumi (0–1)</th>
-      <th>2. Ekonomiskie zaudējumi IC, EUR</th><th>3. Relatīvā noturība (0–1)</th><th>Nozīme</th></tr></thead><tbody>
-      ${sc0
-        .map(
-          (
-            s,
-          ) => `<tr>${scenarioCell(s)}<td class="text-end">${num(s.avail, 2)}</td><td class="text-end">${num(s.E, 3)}</td>
-        <td class="text-end">${num(s.IC)}</td><td class="text-end fw-bold">${num(s.R, 3)}</td><td>${band(s, s.band.label)}</td></tr>`,
-        )
-        .join('')}`;
-  }
-  html += '</tbody></table></div>';
-
-  html += `<div class="chart-row my-3">
-    <div class="chart-box"><canvas id="dmgChartE"></canvas></div>
-    <div class="chart-box"><canvas id="dmgChartIC"></canvas></div>
-    <div class="chart-box"><canvas id="dmgChartR"></canvas></div>
-  </div>
-  <p class="small text-body-secondary">Raustītās līnijas diagrammā „3. Relatīvā noturība” ir noturības līmeņu robežas (0,4; 0,6; 0,8).</p>`;
-
+  // 1. Scenāriju kopsavilkums
+  let html = `<h3>Scenāriju kopsavilkums (${comp.length})</h3>
+    <p class="small text-body-secondary">Zemākā un augstākā relatīvā noturība (0–1) starp visiem scenārija katlu bojājumu gadījumiem.</p>
+    <div class="table-responsive"><table class="${TABLE}"><thead>
+    <tr><th rowspan="2">Scenārijs</th><th rowspan="2">Tīkls</th><th rowspan="2">Uzstādītā jauda, MW</th><th rowspan="2">Maksimālā slodze, MW</th><th rowspan="2">Bojājumi</th>
+      ${periods.map((p) => `<th colspan="2" class="text-center" style="border-bottom:3px solid ${SEASON_COLOR[p]}">${periodLabel(p)}</th>`).join('')}</tr>
+    <tr>${periods.map(() => '<th>Zemākā relatīvā noturība</th><th>Augstākā relatīvā noturība</th>').join('')}</tr></thead><tbody>
+    ${comp
+      .map(
+        (
+          c,
+          ci,
+        ) => `<tr><td><a href="#dmg_res_${ci}" class="fw-semibold">${esc(c.def.name)}</a>${c.def.desc ? `<span class="d-block small text-body-secondary">${esc(c.def.desc)}</span>` : ''}</td>
+        <td>${c.def.connected ? 'savienots' : `atsevišķi (${c.nets.length})`}</td>
+        <td class="text-end">${num(c.totalCap, 2)}</td><td class="text-end">${num(c.qPeak, 2)}</td>
+        <td class="text-end">${c.summary[periods[0]] ? c.summary[periods[0]].count : 0}</td>
+        ${periods.map((p) => (c.summary[p] ? `<td class="text-end">${bandBadge(c.summary[p].min)}</td><td class="text-end">${bandBadge(c.summary[p].max)}</td>` : '<td>–</td><td>–</td>')).join('')}</tr>`,
+      )
+      .join('')}
+    </tbody></table></div>
+    <div class="chart-box my-3"><canvas id="dmgChartScn"></canvas></div>`;
   const bandRows = CFG.bands
     .map((b, i) => {
       const low = isFinite(b.min) ? b.min : 0;
@@ -507,181 +798,217 @@ export function dmgRender() {
       return `<tr><td>${low.toFixed(2)}–${high.toFixed(2)}</td><td><span class="badge band-${b.key}">${b.label}</span></td></tr>`;
     })
     .join('');
-  html += `<h3>Interpretācija</h3>
-    <table class="${TABLE} w-auto"><thead><tr><th>Relatīvā noturība</th><th>Nozīme</th></tr></thead><tbody>${bandRows}</tbody></table>`;
+  html += `<details class="mb-3"><summary>Relatīvās noturības līmeņi</summary>
+    <table class="${TABLE} w-auto mt-2"><thead><tr><th>Relatīvā noturība</th><th>Nozīme</th></tr></thead><tbody>${bandRows}</tbody></table></details>`;
+  jobs.push([
+    'dmgChartScn',
+    {
+      type: 'bar',
+      data: {
+        labels: comp.map((c) => short(c.def.name, 30)),
+        datasets: [
+          ...periods.map((p) => ({
+            type: 'bar',
+            label: `${periodLabel(p)}: zemākā relatīvā noturība`,
+            data: comp.map((c) => (c.summary[p] ? c.summary[p].min : null)),
+            backgroundColor: SEASON_COLOR[p],
+          })),
+          ...limitLines(comp.length),
+        ],
+      },
+      options: chartOptions('Zemākā relatīvā noturība pa scenārijiem', 'indekss (0–1)', 1, true),
+    },
+  ]);
 
-  html += `<h3>Rādītāji pa scenārijiem</h3>
-    <p class="small text-body-secondary">Katrā šūnā: normalizētā vērtība (0–1) un zem tās ievadītā vai aprēķinātā vērtība. Noklusējumā visa gada vērtējumā rādītāju svari ir vienādi (1/13), sezonālajā jaudas rezerves īpatsvaram 0,5 un pārējiem 0,5/12.</p>`;
-  results.forEach((r, ri) => {
-    const sc = r.res.scenarios;
-    const table = `<div class="table-responsive"><table class="${TABLE}"><thead><tr><th>Nr.</th><th>Rādītājs</th><th>Kategorija</th><th>Svars</th>${sc.map((s) => `<th>${esc(s.label)}</th>`).join('')}</tr></thead><tbody>
-      ${DMG_INDICATORS.map(
-        (ind, i) => `<tr class="${r.res.weights[i] === 0 ? 'excluded' : ''}"><td>${ind.n}</td>
-          <td>${ind.name}<span class="d-block small text-body-secondary">${ind.desc}</span></td><td>${ind.cat}</td>
-          <td class="text-end">${num(r.res.weights[i], 4)}</td>
-          ${sc.map((s) => `<td class="text-end">${num(s.T[i], 3)}<span class="d-block small text-body-secondary">${formatRaw(ind.n, s.raw[i])}</span></td>`).join('')}</tr>`,
-      ).join('')}
-      <tr class="total-row"><td></td><td>Funkcionalitāte F (svērtā summa)</td><td></td><td></td>${sc.map((s) => `<td class="text-end">${num(s.F, 3)}</td>`).join('')}</tr>
-    </tbody></table></div>`;
-    html += seasonal
-      ? `<details class="my-2" ${ri === 0 ? 'open' : ''}><summary>${periodLabel(r.p)}</summary>${table}</details>`
-      : table;
+  // 2. Rezultāti pa scenārijiem un tīkliem
+  html += `<h3>Rezultāti pa scenārijiem un bojājuma gadījumiem</h3>
+    <p class="small text-body-secondary">Noklusējumā visa gada vērtējumā rādītāju svari ir vienādi (1/13), sezonālajā jaudas rezerves īpatsvaram 0,5 un pārējiem 0,5/12.</p>`;
+  comp.forEach((c, ci) => {
+    const color = SCN_COLORS[ci % SCN_COLORS.length];
+    const lowest = c.summary.year || c.summary[periods[0]];
+    html += `<details class="card card-body mb-3 unit-card scenario" style="border-left-color:${color}" id="dmg_res_${ci}" ${comp.length === 1 ? 'open' : ''}>
+      <summary class="fw-semibold">${esc(c.def.name)}${lowest ? ` · zemākā relatīvā noturība (visa gada slodze) ${num(lowest.min, 3)}` : ''}</summary>
+      ${c.def.desc ? `<p class="small text-body-secondary mt-2 mb-1">${esc(c.def.desc)}</p>` : ''}
+      ${c.nets
+        .map(
+          (n, ni) =>
+            (c.def.connected ? '' : `<h4 class="mt-3">Tīkls: ${esc(n.name)}</h4>`) +
+            networkHTML(n, `dmg_c${ci}_${ni}`, seasonal, col.params, jobs),
+        )
+        .join('')}
+    </details>`;
   });
   html += RESULT_NOTES;
-  EXPORT.dmg = { title: '3. Noturība pie siltuma avota bojājuma', col, results };
+  EXPORT.dmg = { title: '3. Noturība pie siltuma avota bojājuma', col, comp, periods };
   area.innerHTML = html + exportBarHTML('dmg');
-
-  // sezonālajā skatā katram scenārijam ir četras kolonnas, pa vienai katrai sezonai
-  const labels = sc0.map((s) => (s.label.length > 26 ? s.label.slice(0, 25) + '…' : s.label));
-  const options = (title, yTitle, max, legend) => ({
-    responsive: true,
-    maintainAspectRatio: false,
-    scales: { y: { beginAtZero: true, ...(max ? { max } : {}), title: { display: true, text: yTitle } } },
-    plugins: {
-      legend: { display: legend, labels: { boxWidth: 12, filter: (item) => !!item.text } },
-      title: { display: true, text: title },
-    },
-  });
-  const bars = (field, color) =>
-    results.map((r) => ({
-      type: 'bar',
-      label: seasonal ? periodLabel(r.p) : '',
-      data: r.res.scenarios.map((s) => s[field]),
-      backgroundColor: color || SEASON_COLOR[r.p],
-    }));
-  const chart = (id, cfg) => {
+  area
+    .querySelectorAll('a[href^="#dmg_res_"]')
+    .forEach((a) => a.addEventListener('click', () => (byId(a.getAttribute('href').slice(1)).open = true)));
+  // aizvērtās sadaļās diagrammas zīmē tikai tad, kad sadaļa atvērta (citādi Chart.js nezina izmēru)
+  const draw = ([id, cfg]) => {
     const c = makeChart(id, cfg);
     if (c) charts.push(c);
   };
-  chart('dmgChartE', {
-    type: 'bar',
-    data: { labels, datasets: bars('E', seasonal ? null : BAND_COLOR.bad) },
-    options: options('1. Funkcionalitātes zudumi', 'indekss (0–1)', 1, seasonal),
-  });
-  chart('dmgChartIC', {
-    type: 'bar',
-    data: { labels, datasets: bars('IC', seasonal ? null : '#f25c05') },
-    options: options('2. Ekonomiskie zaudējumi', 'EUR', null, true),
-  });
-  const resilience = results.map((r) => ({
-    type: 'bar',
-    label: seasonal ? periodLabel(r.p) : '',
-    data: r.res.scenarios.map((s) => s.R),
-    backgroundColor: seasonal ? SEASON_COLOR[r.p] : r.res.scenarios.map((s) => BAND_COLOR[s.band.key]),
-  }));
-  const limits = [0.4, 0.6, 0.8].map((v, k) => ({
-    type: 'line',
-    label: k === 0 ? 'Noturības līmeņu robežas (0,4 / 0,6 / 0,8)' : '',
-    data: sc0.map(() => v),
-    borderColor: '#9e9e9e',
-    borderDash: [3, 3],
-    pointRadius: 0,
-    borderWidth: 1,
-  }));
-  chart('dmgChartR', {
-    type: 'bar',
-    data: { labels, datasets: [...resilience, ...limits] },
-    options: options('3. Relatīvā noturība', 'indekss (0–1)', 1, true),
+  jobs.forEach((job) => {
+    const box = byId(job[0])?.closest('details');
+    if (!box || box.open) draw(job);
+    else
+      box.addEventListener('toggle', () => {
+        if (box.open && !charts.some((c) => c.canvas.id === job[0])) draw(job);
+      });
   });
 }
 
-function setSystem(values) {
-  SYS_FIELDS.forEach((f) => (byId(f.id).value = values[f.key] ?? ''));
-  (values.monthly || []).forEach((v, i) => (byId(monthId(i)).value = v ?? ''));
-  if (values.period) byId('dmg_period').value = values.period;
-}
+const text = (v) => (v == null ? '' : String(v));
 
 export function dmgLoadExample() {
-  const text = (v) => (v == null ? '' : String(v));
   clearErrors(byId('damageView'));
-  setSystem(DMG_EXAMPLE.sys);
+  const e = DMG_EXAMPLE.sys;
+  ['year', 'funds', 'pc'].forEach((k) => (byId(SYS_FIELDS.find((f) => f.key === k).id).value = text(e[k])));
+  byId('dmg_period').value = e.period;
   const boilers = DMG_EXAMPLE.boilers.map((b) => {
     const values = { name: b.name, cap: text(b.cap), analyze: b.analyze };
     BOILER_FIELDS.forEach((x) => (values[x.f] = text(b[x.f])));
     return newBoiler(values);
   });
-  dmgState.houses = [newHouse('Katlu māja 1', boilers)];
-  renderHouses();
+  const load = newLoad({
+    qPeak: text(e.qPeak),
+    totalCap: text(e.totalCap),
+    consumers: text(e.consumers),
+    monthly: e.monthly.map(text),
+  });
+  dmgState.scenarios = [newScenario({ name: 'Esošā sistēma', load, houses: [newHouse('Katlu māja 1', boilers)] })];
+  renderScenarios();
   byId('dmgResults').innerHTML =
-    '<p class="small text-body-secondary">Piemēra dati ielādēti. Nospiediet „Aprēķināt noturību”. 2. sadaļā var izvēlēties rezultātus pa sezonām vai pēc visa gada vidējās slodzes.</p>';
+    '<p class="small text-body-secondary">Piemēra dati ielādēti. Nospiediet „Aprēķināt noturību”. Ar „Kopēt scenāriju” var izveidot citu sistēmas variantu un salīdzināt to ar esošo.</p>';
 }
 
-// Ievaddatu saglabāšana un ielāde (CSV): sistēmas dati, parametri, katlu mājas un katli.
+// Ievaddatu saglabāšana un ielāde (CSV). Sadaļas: „sistēma” (kopīgie dati un parametri), „scenārijs N”,
+// „scenārijs N, katlu māja M”, „scenārijs N, katlu māja M, katls K”. Vecāka formāta faili (bez scenārijiem,
+// slodze sadaļā „sistēma”, sadaļas „katlu māja M” un „katlu māja M, katls K”) ielādējas kā viens scenārijs.
 const SYSTEM_SECTION = 'sistēma';
-const HOUSE_SECTION = /^katlu māja (\d+)$/i;
-const BOILER_SECTION = /^katlu māja (\d+), katls (\d+)$/i;
-const monthKey = (i) => 'm' + (i + 1);
+const SCN_SECTION = /^scenārijs (\d+)$/i;
+const SCN_HOUSE_SECTION = /^scenārijs (\d+), katlu māja (\d+)$/i;
+const SCN_BOILER_SECTION = /^scenārijs (\d+), katlu māja (\d+), katls (\d+)$/i;
+const OLD_HOUSE_SECTION = /^katlu māja (\d+)$/i;
+const OLD_BOILER_SECTION = /^katlu māja (\d+), katls (\d+)$/i;
+const LOAD_NOTE = Object.fromEntries(
+  LOAD_FIELDS.map((f) => [f.key, `${f.label} (${f.unit})`]).concat(
+    DMG_MONTHS.map((name, i) => ['m' + (i + 1), `Siltumenerģijas patēriņš, ${name.toLowerCase()} (MWh)`]),
+  ),
+);
+const loadGet = (l, key) => (/^m\d+$/.test(key) ? l.monthly[+key.slice(1) - 1] : l[key]);
+const loadSet = (l, key, v) => (/^m\d+$/.test(key) ? (l.monthly[+key.slice(1) - 1] = v) : (l[key] = v));
+const loadEmpty = (l) => LOAD_KEYS.every((k) => text(loadGet(l, k)) === '');
+
 export const damageInputs = {
   messageId: 'dmgMsg',
   collect() {
     const rows = [];
     const add = (section, key, value, note) => rows.push({ section, key, value, note });
-    const number = (v) => (v === '' || isNaN(parseFloat(v)) ? '' : parseFloat(v));
+    const number = (v) => (v === '' || v == null || isNaN(parseFloat(v)) ? '' : parseFloat(v));
     SYS_FIELDS.forEach((f) => add(SYSTEM_SECTION, f.key, number(byId(f.id).value), `${f.label} (${f.unit})`));
     add(SYSTEM_SECTION, 'period', byId('dmg_period').value, 'Vidējās slodzes periods: seasons vai year');
-    DMG_MONTHS.forEach((name, i) =>
-      add(
-        SYSTEM_SECTION,
-        monthKey(i),
-        number(byId(monthId(i)).value),
-        `Siltumenerģijas patēriņš, ${name.toLowerCase()} (MWh)`,
-      ),
-    );
     PARAM_FIELDS.forEach((f) => add(SYSTEM_SECTION, f.key, number(byId(f.id).value), `${f.label} (${f.unit})`));
-    dmgState.houses.forEach((h, hi) => {
-      add(`katlu māja ${hi + 1}`, 'name', h.name, 'Katlu mājas nosaukums');
-      h.boilers.forEach((b, bi) => {
-        const section = `katlu māja ${hi + 1}, katls ${bi + 1}`;
-        add(section, 'name', b.name, 'Katla nosaukums');
-        add(section, 'cap', number(b.cap), 'Katla jauda (MW)');
-        add(section, 'analyze', b.analyze ? 1 : 0, 'Analizēt bojājumu: 1 – jā, 0 – nē');
-        BOILER_FIELDS.forEach((x) =>
-          add(section, x.f, number(b[x.f]), x.label + (x.unit ? ` (${x.unit})` : ': 1 – jā, 0 – nē')),
-        );
+    const addLoad = (section, l) => LOAD_KEYS.forEach((k) => add(section, k, number(loadGet(l, k)), LOAD_NOTE[k]));
+    dmgState.scenarios.forEach((s, si) => {
+      const sec = `scenārijs ${si + 1}`;
+      add(sec, 'name', s.name, 'Scenārija nosaukums');
+      add(sec, 'desc', s.desc, 'Scenārija apraksts');
+      add(sec, 'connected', s.connected ? 1 : 0, 'Katlu mājas savienotas vienā tīklā: 1 – jā, 0 – nē');
+      if (s.connected || !loadEmpty(s.load)) addLoad(sec, s.load);
+      s.houses.forEach((h, hi) => {
+        const hs = `${sec}, katlu māja ${hi + 1}`;
+        add(hs, 'name', h.name, 'Katlu mājas nosaukums');
+        if (!s.connected || !loadEmpty(h.load)) addLoad(hs, h.load);
+        h.boilers.forEach((b, bi) => {
+          const bs = `${hs}, katls ${bi + 1}`;
+          add(bs, 'name', b.name, 'Katla nosaukums');
+          add(bs, 'cap', number(b.cap), 'Katla jauda (MW)');
+          add(bs, 'analyze', b.analyze ? 1 : 0, 'Analizēt bojājumu: 1 – jā, 0 – nē');
+          BOILER_FIELDS.forEach((x) =>
+            add(bs, x.f, number(b[x.f]), x.label + (x.unit ? ` (${x.unit})` : ': 1 – jā, 0 – nē')),
+          );
+        });
       });
     });
     return rows;
   },
   apply(rows) {
     const errors = [];
-    const text = (raw) => (raw === '' || raw == null || isNaN(toNumber(raw)) ? '' : String(toNumber(raw)));
-    const houses = new Map(); // numurs → katlu māja
-    const house = (n) => {
-      if (!houses.has(n)) houses.set(n, newHouse('', []));
-      return houses.get(n);
+    const num = (raw) => (raw === '' || raw == null || isNaN(toNumber(raw)) ? '' : String(toNumber(raw)));
+    const scns = new Map(); // numurs → scenārijs
+    const scn = (n) => {
+      if (!scns.has(n)) scns.set(n, newScenario({ houses: [] }));
+      return scns.get(n);
+    };
+    const house = (s, n) => {
+      s._h = s._h || new Map();
+      if (!s._h.has(n)) s._h.set(n, newHouse('', []));
+      return s._h.get(n);
+    };
+    const setLoad = (l, key, raw) => (LOAD_KEYS.includes(key) ? (loadSet(l, key, num(raw)), true) : false);
+    const boiler = (h, n, values, section) => {
+      const b = { name: values.name || '', cap: num(values.cap), analyze: toNumber(values.analyze) !== 0 };
+      Object.keys(values)
+        .filter((k) => !BOILER_KEYS.includes(k))
+        .forEach((k) => errors.push(`${section}: nezināms lauks „${k}”`));
+      BOILER_FIELDS.forEach((x) => (b[x.f] = num(values[x.f])));
+      h.boilers[n - 1] = newBoiler(b);
     };
     let system = false;
     bySection(rows).forEach(({ section, values }) => {
+      let m;
       if (section === SYSTEM_SECTION) {
         system = true;
         Object.entries(values).forEach(([key, raw]) => {
           const field = SYS_FIELDS.concat(PARAM_FIELDS).find((f) => f.key === key);
-          const month = /^m(\d+)$/.exec(key);
-          if (field) byId(field.id).value = text(raw);
-          else if (month && +month[1] >= 1 && +month[1] <= 12) byId(monthId(+month[1] - 1)).value = text(raw);
+          if (field) byId(field.id).value = num(raw);
           else if (key === 'period' && (raw === 'seasons' || raw === 'year')) byId('dmg_period').value = raw;
-          else errors.push(`sistēma: nezināms lauks vai vērtība „${key}”`);
+          else if (!setLoad(scn(1).load, key, raw)) errors.push(`sistēma: nezināms lauks vai vērtība „${key}”`); // vecais formāts
         });
-      } else if (HOUSE_SECTION.test(section)) {
-        house(+HOUSE_SECTION.exec(section)[1]).name = values.name || '';
-      } else if (BOILER_SECTION.test(section)) {
-        const [, hn, bn] = BOILER_SECTION.exec(section);
-        const b = { name: values.name || '', cap: text(values.cap), analyze: toNumber(values.analyze) !== 0 };
-        Object.keys(values)
-          .filter((k) => !BOILER_KEYS.includes(k))
-          .forEach((k) => errors.push(`${section}: nezināms lauks „${k}”`));
-        BOILER_FIELDS.forEach((x) => (b[x.f] = text(values[x.f])));
-        house(+hn).boilers[+bn - 1] = newBoiler(b);
+      } else if ((m = SCN_SECTION.exec(section))) {
+        const s = scn(+m[1]);
+        Object.entries(values).forEach(([key, raw]) => {
+          if (key === 'name') s.name = raw;
+          else if (key === 'desc') s.desc = raw;
+          else if (key === 'connected') s.connected = toNumber(raw) !== 0;
+          else if (!setLoad(s.load, key, raw)) errors.push(`${section}: nezināms lauks „${key}”`);
+        });
+      } else if ((m = SCN_HOUSE_SECTION.exec(section))) {
+        const h = house(scn(+m[1]), +m[2]);
+        Object.entries(values).forEach(([key, raw]) => {
+          if (key === 'name') h.name = raw;
+          else if (!setLoad(h.load, key, raw)) errors.push(`${section}: nezināms lauks „${key}”`);
+        });
+      } else if ((m = SCN_BOILER_SECTION.exec(section))) {
+        boiler(house(scn(+m[1]), +m[2]), +m[3], values, section);
+      } else if ((m = OLD_HOUSE_SECTION.exec(section))) {
+        house(scn(1), +m[1]).name = values.name || '';
+      } else if ((m = OLD_BOILER_SECTION.exec(section))) {
+        boiler(house(scn(1), +m[1]), +m[2], values, section);
       } else errors.push(`nezināma sadaļa „${section}”`);
     });
-    if (houses.size) {
-      dmgState.houses = [...houses.entries()]
-        .sort((a, b) => a[0] - b[0])
-        .map(([, h]) => ({ ...h, boilers: h.boilers.filter(Boolean) }));
-    }
-    renderHouses();
+    const loadedScns = [...scns.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([, s]) => {
+        s.houses = s._h
+          ? [...s._h.entries()]
+              .sort((a, b) => a[0] - b[0])
+              .map(([, h]) => ({ ...h, boilers: h.boilers.filter(Boolean) }))
+          : [];
+        delete s._h;
+        return s;
+      });
+    const withHouses = loadedScns.some((s) => s.houses.length);
+    if (withHouses) dmgState.scenarios = loadedScns;
+    else if (loadedScns.length) dmgState.scenarios[0].load = loadedScns[0].load; // failā tikai sistēmas dati
+    renderScenarios();
     clearErrors(byId('damageView'));
-    const loaded = system || houses.size ? `Ielādēti sistēmas dati un katlu mājas: ${dmgState.houses.length}.` : '';
+    const loaded =
+      system || withHouses
+        ? `Ielādēti kopīgie dati${withHouses ? ` un scenāriji: ${dmgState.scenarios.length}` : ''}.`
+        : '';
     if (!loaded) errors.push('Failā nav ne sistēmas, ne katlu datu.');
     return { loaded, errors };
   },

@@ -118,23 +118,51 @@ function buildCsv(mod) {
       ['Nepieciešamā siltuma jauda', 'MW', (s) => s.res.needed],
     ].forEach(([n, u, f]) => L.push(csvRow(['', n, u].concat(...E.scens.map((s) => [f(s), ''])))));
   } else if (mod === 'dmg') {
-    L.push('Sistēmas dati');
+    L.push('Kopīgie dati');
     L.push(csvRow(['Lauks', 'Vērtība']));
-    const S = E.col.sys;
+    const S = E.col.shared;
     [
       ['Novērtējuma gads', S.year],
-      ['Esošā maksimālā siltumslodze, MW', S.qPeak],
-      ['Kopējā uzstādītā jauda, MW', S.totalCap],
-      ['Pieslēgto patērētāju skaits', S.consumers],
       ['Līdzekļi avārijas seku novēršanai, EUR', S.funds],
-      ['Siltuma ražošanas tarifs, EUR', S.pc],
+      ['Siltuma ražošanas tarifs, EUR/MWh', S.pc],
       ['Vērtēšanas periods', S.period],
     ].forEach((r) => L.push(csvRow(r)));
-    DMG_MONTHS.forEach((n, i) => L.push(csvRow(['Siltumenerģijas patēriņš – ' + n + ', MWh', S.monthly[i]])));
     L.push('');
     L.push('Parametri');
     L.push(csvRow(['Parametrs', 'Vērtība']));
     csvFlat(E.col.params, '', []).forEach((kv) => L.push(csvRow(kv)));
+    L.push('');
+    L.push('Tīkli');
+    L.push(
+      csvRow(
+        [
+          'Scenārijs',
+          'Apraksts',
+          'Tīkli savienoti',
+          'Tīkls',
+          'Maksimālā slodze, MW',
+          'Kopējā uzstādītā jauda, MW',
+          'Patērētāju skaits',
+        ].concat(DMG_MONTHS.map((n) => n + ', MWh')),
+      ),
+    );
+    E.comp.forEach((c) =>
+      c.nets.forEach((n) =>
+        L.push(
+          csvRow(
+            [
+              c.def.name,
+              c.def.desc,
+              c.def.connected ? 1 : 0,
+              n.name,
+              n.load.qPeak,
+              n.results[0].res.totalCap,
+              n.load.consumers,
+            ].concat(n.load.monthly),
+          ),
+        ),
+      ),
+    );
     L.push('');
     L.push('Katli');
     const bk = [
@@ -158,19 +186,46 @@ function buildCsv(mod) {
       'replace',
       'credit',
     ];
-    L.push(csvRow(bk));
-    E.col.boilers.forEach((b) => L.push(csvRow(bk.map((k) => b[k]))));
+    L.push(csvRow(['scenario'].concat(bk)));
+    E.col.scenarios.forEach((sc) =>
+      sc.houses.forEach((h) => h.boilers.forEach((b) => L.push(csvRow([sc.name].concat(bk.map((k) => b[k])))))),
+    );
+    L.push('');
+    L.push('Scenāriju kopsavilkums');
+    L.push(
+      csvRow(
+        ['Scenārijs', 'Uzstādītā jauda, MW', 'Maksimālā slodze, MW'].concat(
+          ...E.periods.map((p) => [
+            DMG_PERIODS[p].label + ': zemākā relatīvā noturība',
+            DMG_PERIODS[p].label + ': augstākā relatīvā noturība',
+          ]),
+        ),
+      ),
+    );
+    E.comp.forEach((c) =>
+      L.push(
+        csvRow(
+          [c.def.name, c.totalCap, c.qPeak].concat(
+            ...E.periods.map((p) => (c.summary[p] ? [c.summary[p].min, c.summary[p].max] : ['', ''])),
+          ),
+        ),
+      ),
+    );
     L.push('');
     L.push('Rezultāti');
     L.push(
       csvRow(
         [
+          'Scenārijs',
+          'Tīkls',
           'Periods',
-          'Scenārijs (bojāts katls)',
+          'Bojātais katls',
           'Pieejamā jauda, MW',
+          'Skartie patērētāji',
+          'Skartie aprēķināti automātiski',
           'Funkcionalitātes zudumi E',
-          'Ekonomiskie zaudējumi IC, EUR',
-          'Relatīvā noturība R',
+          'Ekonomiskie zaudējumi, EUR',
+          'Relatīvā noturība',
           'Nozīme',
           'Funkcionalitāte F',
         ].concat(
@@ -179,10 +234,29 @@ function buildCsv(mod) {
         ),
       ),
     );
-    E.results.forEach((r) =>
-      r.res.scenarios.forEach((s) =>
-        L.push(
-          csvRow([DMG_PERIODS[r.p].label, s.label, s.avail, s.E, s.IC, s.R, s.band.label, s.F].concat(s.T, s.raw)),
+    E.comp.forEach((c) =>
+      c.nets.forEach((n) =>
+        n.results.forEach((r) =>
+          r.res.scenarios.forEach((s) =>
+            L.push(
+              csvRow(
+                [
+                  c.def.name,
+                  n.name,
+                  DMG_PERIODS[r.p].label,
+                  s.label,
+                  s.avail,
+                  s.affected,
+                  s.affectedAuto ? 1 : 0,
+                  s.E,
+                  s.IC,
+                  s.R,
+                  s.band.label,
+                  s.F,
+                ].concat(s.T, s.raw),
+              ),
+            ),
+          ),
         ),
       ),
     );
