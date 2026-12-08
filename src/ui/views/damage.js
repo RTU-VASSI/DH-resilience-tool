@@ -658,7 +658,7 @@ function networkHTML(net, key, seasonal, params, jobs) {
     Kopējā uzstādītā jauda ${num(res0.totalCap, 2)} MW · maksimālā slodze ${num(net.load.qPeak, 3)} MW · patērētāji ${num(net.load.consumers)} ·
     mēneša vidējā slodze ${num(res0.qMinM, 3)}–${num(res0.qMaxM, 3)} MW ·
     vidējā slodze: ${results.map((r) => `${periodLabel(r.p)} ${num(r.res.qPeriod, 3)} MW`).join('; ')} ·
-    IC<sub>max</sub> = Q<sub>max</sub>·t·tarifs = ${num(res0.icMax)} EUR · IC<sub>krit</sub> = ${num(res0.icCrit)} EUR (t = ${params.t} h, t<sub>krit</sub> = ${params.tCrit} h)
+    maksimālie ekonomiskie zaudējumi (maksimālā slodze × t × tarifs) ${num(res0.icMax)} EUR · kritiskie ekonomiskie zaudējumi ${num(res0.icCrit)} EUR (t = ${params.t} h, t<sub>krit</sub> = ${params.tCrit} h)
   </div>`;
   if (!sc0.length) return html + '<p class="small text-body-secondary">Šajā tīklā nav analizējamu katlu.</p>';
   const scenarioCell = (s) =>
@@ -669,7 +669,7 @@ function networkHTML(net, key, seasonal, params, jobs) {
   if (seasonal) {
     html += `<tr><th rowspan="2">Bojātais katls</th><th rowspan="2">Pieejamā jauda pēc bojājuma, MW</th><th rowspan="2">Skartie patērētāji</th>
       ${results.map((r) => `<th colspan="3" class="text-center" style="border-bottom:3px solid ${SEASON_COLOR[r.p]}">${periodLabel(r.p)}</th>`).join('')}</tr>
-      <tr>${results.map(() => '<th>1. Zudumi</th><th>2. IC, EUR</th><th>3. Noturība R</th>').join('')}</tr></thead><tbody>
+      <tr>${results.map(() => '<th>1. Funkcionalitātes zudumi (0–1)</th><th>2. Ekonomiskie zaudējumi, EUR</th><th>3. Relatīvā noturība (0–1)</th>').join('')}</tr></thead><tbody>
       ${sc0
         .map(
           (s0, i) => `<tr>${scenarioCell(s0)}<td class="text-end">${num(s0.avail, 2)}</td>${affectedCell(s0)}
@@ -683,7 +683,7 @@ function networkHTML(net, key, seasonal, params, jobs) {
         .join('')}`;
   } else {
     html += `<tr><th>Bojātais katls</th><th>Pieejamā jauda pēc bojājuma, MW</th><th>Skartie patērētāji</th><th>1. Funkcionalitātes zudumi (0–1)</th>
-      <th>2. Ekonomiskie zaudējumi IC, EUR</th><th>3. Relatīvā noturība (0–1)</th><th>Nozīme</th></tr></thead><tbody>
+      <th>2. Ekonomiskie zaudējumi, EUR</th><th>3. Relatīvā noturība (0–1)</th><th>Nozīme</th></tr></thead><tbody>
       ${sc0
         .map(
           (
@@ -772,11 +772,11 @@ export function dmgRender() {
 
   // 1. Scenāriju kopsavilkums
   let html = `<h3>Scenāriju kopsavilkums (${comp.length})</h3>
-    <p class="small text-body-secondary">Zemākā un augstākā relatīvā noturība R starp visiem scenārija katlu bojājumiem.</p>
+    <p class="small text-body-secondary">Zemākā un augstākā relatīvā noturība (0–1) starp visiem scenārija katlu bojājumu gadījumiem.</p>
     <div class="table-responsive"><table class="${TABLE}"><thead>
     <tr><th rowspan="2">Scenārijs</th><th rowspan="2">Tīkls</th><th rowspan="2">Uzstādītā jauda, MW</th><th rowspan="2">Maksimālā slodze, MW</th><th rowspan="2">Bojājumi</th>
       ${periods.map((p) => `<th colspan="2" class="text-center" style="border-bottom:3px solid ${SEASON_COLOR[p]}">${periodLabel(p)}</th>`).join('')}</tr>
-    <tr>${periods.map(() => '<th>Zemākā R</th><th>Augstākā R</th>').join('')}</tr></thead><tbody>
+    <tr>${periods.map(() => '<th>Zemākā relatīvā noturība</th><th>Augstākā relatīvā noturība</th>').join('')}</tr></thead><tbody>
     ${comp
       .map(
         (
@@ -809,7 +809,7 @@ export function dmgRender() {
         datasets: [
           ...periods.map((p) => ({
             type: 'bar',
-            label: `${periodLabel(p)}: zemākā R`,
+            label: `${periodLabel(p)}: zemākā relatīvā noturība`,
             data: comp.map((c) => (c.summary[p] ? c.summary[p].min : null)),
             backgroundColor: SEASON_COLOR[p],
           })),
@@ -827,7 +827,7 @@ export function dmgRender() {
     const color = SCN_COLORS[ci % SCN_COLORS.length];
     const lowest = c.summary.year || c.summary[periods[0]];
     html += `<details class="card card-body mb-3 unit-card scenario" style="border-left-color:${color}" id="dmg_res_${ci}" ${comp.length === 1 ? 'open' : ''}>
-      <summary class="fw-semibold">${esc(c.def.name)}${lowest ? ` · zemākā R (visa gada slodze) ${num(lowest.min, 3)}` : ''}</summary>
+      <summary class="fw-semibold">${esc(c.def.name)}${lowest ? ` · zemākā relatīvā noturība (visa gada slodze) ${num(lowest.min, 3)}` : ''}</summary>
       ${c.def.desc ? `<p class="small text-body-secondary mt-2 mb-1">${esc(c.def.desc)}</p>` : ''}
       ${c.nets
         .map(

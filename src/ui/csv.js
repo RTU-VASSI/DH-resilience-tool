@@ -195,7 +195,10 @@ function buildCsv(mod) {
     L.push(
       csvRow(
         ['Scenārijs', 'Uzstādītā jauda, MW', 'Maksimālā slodze, MW'].concat(
-          ...E.periods.map((p) => [DMG_PERIODS[p].label + ': zemākā R', DMG_PERIODS[p].label + ': augstākā R']),
+          ...E.periods.map((p) => [
+            DMG_PERIODS[p].label + ': zemākā relatīvā noturība',
+            DMG_PERIODS[p].label + ': augstākā relatīvā noturība',
+          ]),
         ),
       ),
     );
@@ -221,8 +224,8 @@ function buildCsv(mod) {
           'Skartie patērētāji',
           'Skartie aprēķināti automātiski',
           'Funkcionalitātes zudumi E',
-          'Ekonomiskie zaudējumi IC, EUR',
-          'Relatīvā noturība R',
+          'Ekonomiskie zaudējumi, EUR',
+          'Relatīvā noturība',
           'Nozīme',
           'Funkcionalitāte F',
         ].concat(
