@@ -56,17 +56,34 @@ export function drnBand(bands, mw) {
   return bands.find((b) => mw <= b.max) || bands[bands.length - 1];
 }
 
-// Dabas resursu nodoklis gadā, EUR. Patēriņi MWh, katlu jaudas MW; otherKind – DRN.oth atslēga vai ''.
+// Dabas resursu nodoklis gadā, EUR. Patēriņi MWh, katlu jaudas MW; gas – dabasgāze (MWh); otherKind – DRN.oth atslēga vai ''.
 // ets: iekārta ir ES emisijas kvotu tirdzniecības sistēmā, CO₂ nodoklis nav jāmaksā.
-export function resourceTax({ biomass, diesel, other = 0, otherKind = '', mwBio, mwDiesel, mwOther, ets = false }) {
+export function resourceTax({
+  biomass,
+  diesel,
+  gas = 0,
+  other = 0,
+  otherKind = '',
+  mwBio,
+  mwDiesel,
+  mwGas,
+  mwOther,
+  ets = false,
+}) {
   const tonnes = (gPerGJ, mwh) => (mwh * 3.6 * gPerGJ) / 1e6; // g/GJ × GJ → t
   const bB = drnBand(DRN.bio, mwBio),
     bD = drnBand(DRN.diz, mwDiesel);
   const o = otherKind ? DRN.oth[otherKind] : null,
     bO = o ? drnBand(o.b, mwOther) : null;
-  const co2 = ets ? 0 : diesel * DRN.dizCO2 + (o ? other * o.co2 : 0);
-  const nox = tonnes(bB.n + bB.s, biomass) + tonnes(bD.n + bD.s, diesel) + (bO ? tonnes(bO.n + bO.s, other) : 0);
-  const co = tonnes(bB.c, biomass) + tonnes(bD.c, diesel) + (bO ? tonnes(bO.c, other) : 0);
+  const g = DRN.oth.gas,
+    bG = drnBand(g.b, mwGas);
+  const co2 = ets ? 0 : diesel * DRN.dizCO2 + gas * g.co2 + (o ? other * o.co2 : 0);
+  const nox =
+    tonnes(bB.n + bB.s, biomass) +
+    tonnes(bD.n + bD.s, diesel) +
+    tonnes(bG.n + bG.s, gas) +
+    (bO ? tonnes(bO.n + bO.s, other) : 0);
+  const co = tonnes(bB.c, biomass) + tonnes(bD.c, diesel) + tonnes(bG.c, gas) + (bO ? tonnes(bO.c, other) : 0);
   const pm = ((biomass * DRN.pmBio + diesel * DRN.pmDiz) * 3600) / 1e9;
   return Math.round(co2 * DRN.rate + pm * DRN.pm + nox * DRN.nox + co * DRN.co);
 }

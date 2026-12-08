@@ -22,10 +22,11 @@ export const SOURCES_HTML = `<details class="small mt-3"><summary>Avoti un pieņ
       <tr><td>Malka</td><td>1 cieš.m³ = 2,14 MWh</td><td>7700 MJ/cieš.m³, mitrums 51 %</td></tr>
       <tr><td>Koksnes granulas</td><td>1 t = 4,87 MWh</td><td>17 540 MJ/t</td></tr>
       <tr><td>Dīzeļdegviela</td><td>1 m³ = 10,0 MWh</td><td>10 kWh/l (pieņēmums)</td></tr>
+      <tr><td>Dabasgāze</td><td>1 tūkst. nm³ = 9,31 MWh</td><td>33,5 MJ/nm³ (pieņēmums)</td></tr>
     </tbody>
   </table>
   <p>Avots: ${link('https://www.vvd.gov.lv/lv/media/7601/download', 'VVD vadlīnijas mazas jaudas sadedzināšanas iekārtu regulējuma ieviešanai')};
-    1 MJ = 0,0002778 MWh. Dīzeļdegvielai sk. ${link('https://likumi.lv/ta/id/296651-siltumnicefekta-gazu-emisiju-aprekina-metodika', 'SEG emisiju aprēķina metodiku')}.
+    1 MJ = 0,0002778 MWh. Dīzeļdegvielai un dabasgāzei sk. ${link('https://likumi.lv/ta/id/296651-siltumnicefekta-gazu-emisiju-aprekina-metodika', 'SEG emisiju aprēķina metodiku')}.
     Koksnes kurināmā vērtības ir atkarīgas no mitruma, tāpēc precizējiet tās pēc piegādātāja datiem. Citas granulas (saulespuķu u. c.)
     pielīdzinātas koksnes granulām.</p>
   <h4>Ģeopolitiskā riska ieteiktā vērtība</h4>

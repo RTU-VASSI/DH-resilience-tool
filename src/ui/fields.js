@@ -49,7 +49,10 @@ function fieldHTML(f, idPrefix, example) {
 const FIELD_GROUPS = [
   { t: 'Teritorija un patērētāji', keys: ['iedzivotaji', 'platiba', 'majienak'] },
   { t: 'Siltuma ražošana un piegāde', keys: ['piegadats', 'sarazots', 'elektro'] },
-  { t: 'Kurināmie un siltuma avoti', keys: ['skelda', 'malka', 'granulas', 'dizelis', 'solarSilt', 'elSilt', 'elCOP'] },
+  {
+    t: 'Kurināmie un siltuma avoti',
+    keys: ['skelda', 'malka', 'granulas', 'dizelis', 'dabasgaze', 'solarSilt', 'elSilt', 'elCOP'],
+  },
   { t: 'Ekonomiskie rādītāji', keys: ['tarifs', 'uznemIenak', 'kurinIzmaksas', 'pastavIzmaksas', 'resursuNodoklis'] },
   { t: 'Jauda un akumulācija', keys: ['jaudaUzst', 'jaudaVajadz', 'akumTilp'] },
 ];

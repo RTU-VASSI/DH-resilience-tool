@@ -29,7 +29,7 @@ export function yearsFromRows(rows) {
       .forEach((k) => problems.push(`nezināms lauks „${k}”`));
     const data = {};
     HY_FIELDS.forEach((f) => {
-      data[f.key] = toNumber(values[f.key]);
+      data[f.key] = f.optional && (values[f.key] ?? '') === '' ? 0 : toNumber(values[f.key]); // vecākos failos jaunā lauka nav
       if (isNaN(data[f.key])) problems.push(`nav skaitļa laukā „${f.key}” (${f.label})`);
     });
     const given = RISK_FIELDS.filter((r) => (values[r.ind] ?? '') !== '');

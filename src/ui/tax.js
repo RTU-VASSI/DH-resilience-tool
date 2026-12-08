@@ -18,11 +18,14 @@ function drnHTML(p) {
       })}
       ${F('bioP', 'Biomasas katla jauda', 'MW; ja tukšs, uzstādītā jauda')}
       ${F('dizP', 'Dīzeļdegvielas katla jauda', 'MW; ja tukšs, uzstādītā jauda')}
+      ${F('gasP', 'Dabasgāzes katla jauda', 'MW; ja tukšs, uzstādītā jauda')}
       ${selectField({
         id: `drn_${p}_othk`,
         label: 'Cits fosilais kurināmais',
         options: [{ value: '', text: '– nav –' }].concat(
-          Object.keys(DRN.oth).map((k) => ({ value: k, text: DRN.oth[k].name })),
+          Object.keys(DRN.oth)
+            .filter((k) => k !== 'gas') // dabasgāzi ievada laukā „Dabasgāzes patēriņš”
+            .map((k) => ({ value: k, text: DRN.oth[k].name })),
         ),
         wrap: { id: `drn_${p}_w_othk` },
       })}
@@ -43,11 +46,12 @@ function drnCalc(p) {
   const fld = (pre, k) => parseFloat((document.getElementById(`${pre}_${k}`) || {}).value) || 0;
   const pre = p === 'a' ? 'a' : 'hy';
   const diz = fld(pre, 'dizelis'),
+    gas = fld(pre, 'dabasgaze'),
     bio = fld(pre, 'skelda') + fld(pre, 'malka') + fld(pre, 'granulas');
   const othK = el('othk').value,
     oth = othK ? v('oth') : 0;
   const rateMode = el('mode').value === 'rate';
-  ['bioP', 'dizP', 'othk', 'oth', 'othP', 'ets'].forEach((id) => {
+  ['bioP', 'dizP', 'gasP', 'othk', 'oth', 'othP', 'ets'].forEach((id) => {
     const w = document.getElementById(`drn_${p}_w_${id}`);
     if (w) w.style.display = rateMode ? 'none' : '';
   });
@@ -55,21 +59,24 @@ function drnCalc(p) {
   if (!rateMode) {
     document.getElementById(`drn_${p}_w_bioP`).style.display = bio > 0 ? '' : 'none';
     document.getElementById(`drn_${p}_w_dizP`).style.display = diz > 0 ? '' : 'none';
+    document.getElementById(`drn_${p}_w_gasP`).style.display = gas > 0 ? '' : 'none';
     document.getElementById(`drn_${p}_w_oth`).style.display = othK ? '' : 'none';
     document.getElementById(`drn_${p}_w_othP`).style.display = othK ? '' : 'none';
   }
   let tax;
   if (rateMode) {
-    tax = Math.round(v('rt') * (diz + bio + oth));
+    tax = Math.round(v('rt') * (diz + gas + bio + oth));
   } else {
     const inst = fld(pre, 'jaudaUzst');
     tax = resourceTax({
       biomass: bio,
       diesel: diz,
+      gas,
       other: oth,
       otherKind: othK,
       mwBio: v('bioP') || inst,
       mwDiesel: v('dizP') || inst,
+      mwGas: v('gasP') || inst,
       mwOther: v('othP') || inst,
       ets: el('ets').checked,
     });
@@ -89,7 +96,7 @@ export function drnInit(p) {
   document.getElementById('drn_' + p).addEventListener('input', upd);
   document.getElementById('drn_' + p).addEventListener('change', upd);
   document.getElementById('drn_' + p).addEventListener('toggle', upd);
-  ['dizelis', 'skelda', 'malka', 'granulas', 'jaudaUzst'].forEach((k) => {
+  ['dizelis', 'dabasgaze', 'skelda', 'malka', 'granulas', 'jaudaUzst'].forEach((k) => {
     const e = document.getElementById(`${pre}_${k}`);
     if (e) e.addEventListener('input', upd);
   });

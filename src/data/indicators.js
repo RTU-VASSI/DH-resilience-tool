@@ -39,6 +39,7 @@ export const TECH_FIELDS = [
   { key: 'malka', label: 'Malkas patēriņš (enerģijas vienībās)', unit: 'MWh' },
   { key: 'granulas', label: 'Koksnes granulu patēriņš (enerģijas vienībās)', unit: 'MWh' },
   { key: 'dizelis', label: 'Dīzeļdegvielas patēriņš (enerģijas vienībās)', unit: 'MWh' },
+  { key: 'dabasgaze', label: 'Dabasgāzes patēriņš (enerģijas vienībās)', unit: 'MWh', optional: true },
   { key: 'solarSilt', label: 'Ar saules kolektoriem saražotais siltums', unit: 'MWh' },
   { key: 'elSilt', label: 'Ar elektrību saražotais siltums (elektrokatli / siltumsūkņi)', unit: 'MWh' },
   { key: 'elCOP', label: 'Elektrībā saražotā siltuma vidējais COP / SCOP (elektrokatliem – 1)', unit: '-' },

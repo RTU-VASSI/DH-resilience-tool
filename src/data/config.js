@@ -4,6 +4,8 @@ export const CFG = {
     dieselCO2_tCO2perMWh: 0.267, // dīzeļdegviela, t CO2/MWh (biomasai CO2 = 0)
     pmBiomass_mgPerMJ: 406, // cieto daļiņu (PM) faktors šķeldai/malkai/granulām, mg/MJ
     pmDiesel_mgPerMJ: 14, // PM faktors dīzeļdegvielai, mg/MJ
+    gasCO2_tCO2perMWh: 0.202, // dabasgāze, t CO2/MWh (SEG emisiju aprēķina metodika)
+    pmGas_mgPerMJ: 0, // PM faktors dabasgāzei nav normēts, mg/MJ
     MJ_per_MWh: 3600,
   },
   // Relatīvās noturības R joslas (katla bojājuma skats). Secība: no augstākās uz zemāko; pēdējā – min: -Infinity

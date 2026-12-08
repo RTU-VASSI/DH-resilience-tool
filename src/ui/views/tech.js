@@ -641,7 +641,8 @@ const RESULT_NOTES = `<details class="small mt-2"><summary>Piezīmes par aprēķ
   <li>Pārvades zudumu indikatorā (T1) tiek ņemti vērā jaunās siltumtrases zudumi (aprēķināti kā W/m × trases garums × 8760 h), bet akumulācijas zudumi netiek ņemti vērā, jo tie nav pārvades zudumi (tie tomēr palielina nepieciešamo saražoto siltumu un izmaksas). Jaunās siltumtrases izmaksas (anuitāte + O&M) ir iekļautas pastāvīgajās izmaksās (E3).</li>
   <li>Dīzeļdegvielas patēriņa samazinājums tiek piemērots visiem scenārijiem ar akumulāciju.</li>
   <li>Jaunā šķeldas katla siltums aizstāj esošo katlu siltumu; šķeldas izmaksas, CAPEX un O&amp;M ietekmē E2, E3, E4 un tarifu, daļiņu emisijas – Env2, biomasas CO₂ netiek skaitīts.</li>
-  <li>Dabasgāzes katla scenārijā gāzes katls saražo norādīto siltuma daļu, biomasas katlu slodze samazinās proporcionāli; dabasgāzes izmaksas, CAPEX un O&amp;M ietekmē E2, E3 un tarifu, bet CO₂ un AER rādītājus – Env1 un Env3.</li>
+  <li>Ja bāzē jau izmanto dabasgāzi, esošo gāzes katlu patēriņš mainās proporcionāli pārējo esošo katlu slodzei; tā CO₂ (0,202 tCO₂/MWh) tiek ņemts vērā Env1, un diversifikācijas indeksā (T5) esošo un jaunā gāzes katla siltums ir viens kurināmais.</li>
+  <li>Dabasgāzes katla scenārijā gāzes katls saražo norādīto siltuma daļu, esošo katlu slodze samazinās proporcionāli; dabasgāzes izmaksas, CAPEX un O&amp;M ietekmē E2, E3 un tarifu, bet CO₂ un AER rādītājus – Env1 un Env3.</li>
 </ol></details>`;
 
 export function techLoadExample() {
@@ -724,6 +725,7 @@ export const techInputs = {
         if (el) put(el, raw);
         else errors.push(`bāze: nezināms lauks „${key}”`);
       });
+      TECH_FIELDS.filter((f) => f.optional && !(f.key in base.values)).forEach((f) => (byId('a_' + f.key).value = '0')); // vecākos failos jaunā lauka nav
       fuelSelSync('a');
     }
     scnClearScenarios();

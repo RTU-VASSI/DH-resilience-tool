@@ -15,7 +15,7 @@ export const TIPS = {
   uznemIenak:
     'Siltumapgādes uzņēmuma peļņa (vai zaudējumi ar mīnusa zīmi) gadā, EUR – neto rezultāts, nevis apgrozījums. Izmanto rādītājam E1 (peļņa/zaudējumi uz saražoto MWh).',
   kurinIzmaksas:
-    'Kopējās izmaksas par iegādāto kurināmo gadā (šķelda, malka, granulas, dīzeļdegviela), EUR. Pastāvīgajās izmaksās kurināmā izmaksas neietver.',
+    'Kopējās izmaksas par iegādāto kurināmo gadā (šķelda, malka, granulas, dīzeļdegviela, dabasgāze), EUR. Pastāvīgajās izmaksās kurināmā izmaksas neietver.',
   sarazots:
     'Kopējais iekārtās saražotais siltums gadā, MWh – ieskaitot siltuma zudumus tīklā (tātad lielāks vai vienāds ar patērētājiem piegādāto siltumu).',
   pastavIzmaksas:
@@ -30,6 +30,8 @@ export const TIPS = {
   malka: 'Malkas patēriņš gadā, MWh vai cieškubikmetros (1 cieš.m³ = 2,14 MWh). Ja nelieto – 0.',
   granulas: 'Koksnes granulu patēriņš gadā, MWh vai tonnās (1 t = 4,87 MWh). Ja nelieto – 0.',
   dizelis: 'Dīzeļdegvielas patēriņš gadā, MWh vai kubikmetros (1 m³ = 10,0 MWh). Ja nelieto – 0.',
+  dabasgaze:
+    'Dabasgāzes patēriņš esošajos katlos gadā, MWh vai tūkstošos normālkubikmetru (1 tūkst. nm³ ≈ 9,31 MWh; precīzāk – pēc gāzes rēķinos norādītā sadegšanas siltuma). Emisijām izmantots CO₂ faktors 0,202 tCO₂/MWh. Ja nelieto – 0.',
   akumTilp:
     'Siltumakumulatora ietilpība, MWh siltuma. Ja zināms tikai tilpums: MWh ≈ tilpums (m³) × ΔT (K) / 860 × 0,9. Izmanto rādītājam T6, ko aprēķina tikai tad, ja vismaz vienā salīdzināmajā gadā ir akumulācija.',
   rGeo: 'Ģeopolitiskais risks: 3 – augsts (CSA atrodas tuvu Austrumu robežai), 2 – vidējs, 1 – zems. Izvēloties teritoriju no CSP saraksta, vērtība tiek ieteikta automātiski; to var mainīt.',

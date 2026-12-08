@@ -5,6 +5,7 @@ const FUEL_SEL = [
   { k: 'malka', lab: 'Malka' },
   { k: 'granulas', lab: 'Koksnes granulas' },
   { k: 'dizelis', lab: 'Dīzeļdegviela' },
+  { k: 'dabasgaze', lab: 'Dabasgāze' },
   { k: 'solarSilt', lab: 'Saules kolektori' },
   { k: 'elSilt', lab: 'Elektrība (elektrokatli / siltumsūkņi)' },
   { k: 'elCOP', follow: 'elSilt' },
@@ -46,6 +47,7 @@ const FUEL_UNITS = {
   malka: { u: 'cieš.m³', n: 2.14 },
   granulas: { u: 't', n: 4.87 },
   dizelis: { u: 'm³', n: 10.0 },
+  dabasgaze: { u: 'tūkst. nm³', n: 9.31 },
 };
 function fuelUnitApply(p, k) {
   const sel = document.getElementById(`fu_${p}_${k}`),

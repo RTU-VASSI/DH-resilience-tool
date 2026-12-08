@@ -1,4 +1,5 @@
 import { shannon } from './index.js';
+import { CFG } from '../data/config.js';
 import { SCN_IND, catsOrder } from '../data/indicators.js';
 
 export const SS_SOURCES = {
@@ -77,7 +78,7 @@ function scnAnnuity(r, n) {
   return r === 0 ? 1 / n : r / (1 - Math.pow(1 + r, -n));
 }
 
-/* base: 17 bāzes lauki (kā vēstures datos); p: {ss:{...}, acc:{...}} (daļas kā daļskaitļi, 0.25 = 25 %) */
+/* base: bāzes lauki (kā vēstures datos); p: {ss:{...}, acc:{...}} (daļas kā daļskaitļi, 0.25 = 25 %) */
 export function scnScenario(base, p, useSS, useAcc, useGas, useBio) {
   useGas = !!useGas;
   useBio = !!useBio;
@@ -137,9 +138,10 @@ export function scnScenario(base, p, useSS, useAcc, useGas, useBio) {
     malka: base.malka * lf,
     granulas: base.granulas * lf,
     dizelis: base.dizelis * lf * (useAcc ? 1 - ac.dieselRed : 1),
+    dabasgaze: (base.dabasgaze || 0) * lf, // esošie dabasgāzes katli
   };
-  const fuelTotal = f.skelda + f.malka + f.granulas + f.dizelis;
-  const fuel0 = base.skelda + base.malka + base.granulas + base.dizelis;
+  const fuelTotal = f.skelda + f.malka + f.granulas + f.dizelis + f.dabasgaze;
+  const fuel0 = base.skelda + base.malka + base.granulas + base.dizelis + (base.dabasgaze || 0);
   const bio = f.skelda + f.malka + f.granulas;
   const cogen = base.elektro * lf;
   const energyIn = fuelTotal + ssEl + gasFuel + bioFuel + baseElE;
@@ -175,10 +177,11 @@ export function scnScenario(base, p, useSS, useAcc, useGas, useBio) {
   );
   const installed = ssCap + gasCap + bioCap + base.jaudaUzst - repl;
   const needed = base.jaudaVajadz;
-  const shares = [f.skelda, f.malka, f.granulas, f.dizelis]
+  const shares = [f.skelda, f.malka, f.granulas, f.dizelis, f.dabasgaze]
     .map((x) => (fuelTotal > 0 ? (boilerHeat / produced) * (x / fuelTotal) : 0))
-    .concat([ssHeat / produced, gasHeat / produced, baseSol / produced, baseEl / produced]);
+    .concat([ssHeat / produced, baseSol / produced, baseEl / produced]);
   shares[0] += bioHeat / produced; // jaunā šķeldas katla siltums – tas pats kurināmais (šķelda)
+  shares[4] += gasHeat / produced; // jaunā dabasgāzes katla siltums – tas pats kurināmais kā esošajiem gāzes katliem
   const raw = {};
   raw.S1 = base.piegadats / base.iedzivotaji;
   raw.S2 = base.piegadats / base.platiba;
@@ -193,10 +196,17 @@ export function scnScenario(base, p, useSS, useAcc, useGas, useBio) {
   raw.T3 = produced / installed;
   raw.T4 = (needed / installed) * 100;
   raw.T5 = shannon(shares);
-  raw.Env1 = ((f.dizelis * 0.267 + (ssEl + baseElE) * ss.elCO2 + gasFuel * gs.co2) * 1000) / produced; // biomasas CO₂ – biogēns, neņem vērā
+  raw.Env1 =
+    ((f.dizelis * 0.267 +
+      f.dabasgaze * CFG.emission.gasCO2_tCO2perMWh +
+      (ssEl + baseElE) * ss.elCO2 +
+      gasFuel * gs.co2) *
+      1000) /
+    produced; // biomasas CO₂ – biogēns, neņem vērā
   raw.Env2 =
     (bio * 3600 * 406 * 1e-6 +
       f.dizelis * 3600 * 14 * 1e-6 +
+      f.dabasgaze * 3600 * CFG.emission.pmGas_mgPerMJ * 1e-6 +
       gasFuel * 3600 * gs.pm * 1e-6 +
       bioFuel * 3600 * bs.pm * 1e-6) /
     produced;
