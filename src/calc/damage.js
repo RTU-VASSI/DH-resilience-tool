@@ -179,8 +179,11 @@ export function dmgCompute(sys, boilers, params) {
       // 9. pieejamās jaudas īpatsvars
       const r9 = totalCap > 0 ? avail / totalCap : 0;
       add(r9, r9);
-      // 10. skartie patērētāji
-      const affected = isFinite(b.affected) ? Math.min(b.affected, sys.consumers) : 0; // ievadīts: skarto patērētāju skaits
+      // 10. skartie patērētāji: ievadīts skaits vai, ja nav ievadīts, aprēķināts no trūkstošās jaudas
+      const affectedAuto = !Number.isFinite(b.affected);
+      const affected = affectedAuto
+        ? dmgAffectedAuto(sys.consumers, sys.qPeak, avail)
+        : Math.min(b.affected, sys.consumers);
       add(affected, sys.consumers === 0 ? 0 : 1 - affected / sys.consumers);
       // 11. rezerves jaudas nodrošinājums
       const r11 = avail / sys.qPeak;
@@ -203,6 +206,8 @@ export function dmgCompute(sys, boilers, params) {
         house: b.house,
         cap: b.cap,
         avail,
+        affected,
+        affectedAuto,
         raw,
         T,
         F,
@@ -226,6 +231,43 @@ export function dmgCompute(sys, boilers, params) {
     icCrit,
     scenarios,
     hours,
+  };
+}
+
+// Skarto patērētāju skaits pēc bojājuma: patērētāji × trūkstošā jauda / maksimālā slodze, noapaļots līdz veselam.
+// Ja pieejamā jauda sedz maksimālo slodzi, skarto patērētāju nav.
+export function dmgAffectedAuto(consumers, qPeak, avail) {
+  if (!(qPeak > 0)) return 0;
+  return Math.round(consumers * dmgClamp01((qPeak - avail) / qPeak));
+}
+
+/* Sistēmas scenārijs: { name, connected, load, houses: [{ name, load, boilers }] }
+   load: { qPeak, totalCap, consumers, monthly[12] }. Savienotā tīklā visas katlu mājas ir viens tīkls ar scenārija slodzi;
+   nesavienotā katra katlu māja ir atsevišķs tīkls ar savu slodzi, un katla bojājumu sedz tikai tās pašas katlu mājas katli. */
+export function dmgNetworks(scn) {
+  if (scn.connected) return [{ name: scn.name, load: scn.load, boilers: scn.houses.flatMap((h) => h.boilers) }];
+  return scn.houses.map((h) => ({ name: h.name, load: h.load, boilers: h.boilers }));
+}
+
+/* shared: { year, funds, pc } – kopīgi visiem scenārijiem; periods: DMG_PERIODS atslēgas.
+   Atgriež tīklu rezultātus un katram periodam zemāko un augstāko R starp visiem scenārija bojājumiem. */
+export function dmgComputeScenario(scn, shared, params, periods) {
+  const nets = dmgNetworks(scn).map((n) => ({
+    ...n,
+    results: periods.map((p) => ({ p, res: dmgCompute({ ...shared, ...n.load, period: p }, n.boilers, params) })),
+  }));
+  const summary = {};
+  periods.forEach((p, k) => {
+    const R = nets.flatMap((n) => n.results[k].res.scenarios.map((s) => s.R));
+    summary[p] = R.length ? { min: Math.min(...R), max: Math.max(...R), count: R.length } : null;
+  });
+  const sum = (f) => nets.reduce((s, n) => s + f(n), 0);
+  return {
+    nets,
+    summary,
+    totalCap: sum((n) => n.results[0].res.totalCap),
+    qPeak: sum((n) => n.load.qPeak),
+    consumers: sum((n) => n.load.consumers),
   };
 }
 

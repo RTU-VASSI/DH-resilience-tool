@@ -1,6 +1,13 @@
 import { describe } from 'vitest';
 import { DMG_EXAMPLE } from '../src/data/examples.js';
-import { dmgCompute, dmgBand, dmgDefaultWeights, DMG_INDICATORS } from '../src/calc/damage.js';
+import {
+  dmgCompute,
+  dmgBand,
+  dmgDefaultWeights,
+  dmgAffectedAuto,
+  dmgComputeScenario,
+  DMG_INDICATORS,
+} from '../src/calc/damage.js';
 import { check, dmgExampleBoilers, params, sysY } from './fixtures.js';
 import { REF } from './reference.js';
 
@@ -58,4 +65,73 @@ describe('Noturības joslas', () => {
     [0.3999, 'bad'],
     [0, 'bad'],
   ].forEach(([r, k]) => check(`R = ${r} → ${k}`, k, dmgBand(r).key));
+});
+
+describe('Skarto patērētāju automātisks aprēķins', () => {
+  check('Jauda pietiek → 0', 0, dmgAffectedAuto(30, 3, 3.2));
+  check('Trūkst 1 no 4 MW, 40 patērētāji → 10', 10, dmgAffectedAuto(40, 4, 3));
+  check('Noapaļo līdz veselam (2,8/11,3 × 56 = 13,9 → 14)', 14, dmgAffectedAuto(56, 11.3, 8.5));
+  check('Nav jaudas → visi patērētāji', 40, dmgAffectedAuto(40, 4, 0));
+  const bi = dmgExampleBoilers(false).map((b) => ({ ...b, affected: NaN }));
+  const sys = { ...sysY, qPeak: 4, consumers: 40 }; // pēc 1,8 MW katla bojājuma pieejami 3,2 MW
+  const s = dmgCompute(sys, bi, params).scenarios[0];
+  check('Tukšs lauks → aprēķina automātiski', true, s.affectedAuto);
+  check('Automātiskais skaits: 40 × 0,8 / 4 = 8', 8, s.affected);
+  check('10. rādītājs no automātiskā skaita', 1 - 8 / 40, s.T[9]);
+  bi[0].affected = 5;
+  const m = dmgCompute(sys, bi, params).scenarios[0];
+  check('Ievadīta vērtība → izmanto to', 5, m.affected);
+  check('Ievadīta vērtība → nav automātiska', false, m.affectedAuto);
+});
+
+describe('Sistēmas scenāriji: savienoti un atsevišķi tīkli', () => {
+  // izdomāti dati: divas katlu mājas
+  const months = (k) => DMG_EXAMPLE.sys.monthly.map((x) => x * k);
+  const loadA = { qPeak: 3, totalCap: 5, consumers: 30, monthly: months(1) };
+  const loadB = { qPeak: 1, totalCap: 1.6, consumers: 10, monthly: months(0.3) };
+  const shared = { year: 2022, funds: 66500, pc: 80 };
+  const boilersA = dmgExampleBoilers(false).map((b) => ({ ...b, house: 'A', affected: NaN }));
+  const boilersB = [
+    { ...boilersA[0], label: 'B1', house: 'B', cap: 0.8 },
+    { ...boilersA[1], label: 'B2', house: 'B', cap: 0.8 },
+  ];
+  const houses = [
+    { name: 'A', load: loadA, boilers: boilersA },
+    { name: 'B', load: loadB, boilers: boilersB },
+  ];
+  const periods = ['winter', 'year'];
+  const sep = dmgComputeScenario({ name: 'Atsevišķi', connected: false, load: null, houses }, shared, params, periods);
+  check('Atsevišķi: divi tīkli', 2, sep.nets.length);
+  const aloneA = dmgCompute({ ...shared, ...loadA, period: 'year' }, boilersA, params);
+  const aloneB = dmgCompute({ ...shared, ...loadB, period: 'year' }, boilersB, params);
+  check(
+    'Atsevišķi: A tīkls = A aprēķināts viens pats',
+    aloneA.scenarios[1].R,
+    sep.nets[0].results[1].res.scenarios[1].R,
+  );
+  check('Atsevišķi: B katla bojājumu sedz tikai B katli (0,8 MW)', 0.8, sep.nets[1].results[1].res.scenarios[0].avail);
+  check('Atsevišķi: B skartie patērētāji 10 × 0,2 / 1 = 2', 2, sep.nets[1].results[1].res.scenarios[0].affected);
+  const allR = [...aloneA.scenarios, ...aloneB.scenarios].map((s) => s.R);
+  check('Atsevišķi: zemākā R visa gada slodzei', Math.min(...allR), sep.summary.year.min);
+  check('Atsevišķi: augstākā R visa gada slodzei', Math.max(...allR), sep.summary.year.max);
+  check('Atsevišķi: bojājumu skaits', 5, sep.summary.year.count);
+  check('Atsevišķi: kopējā jauda = tīklu summa', 6.6, sep.totalCap, 1e-12);
+  check('Atsevišķi: maksimālā slodze = tīklu summa', 4, sep.qPeak);
+
+  const loadAB = {
+    qPeak: 4,
+    totalCap: 6.6,
+    consumers: 40,
+    monthly: loadA.monthly.map((x, i) => x + loadB.monthly[i]),
+  };
+  const con = dmgComputeScenario({ name: 'Savienoti', connected: true, load: loadAB, houses }, shared, params, periods);
+  check('Savienoti: viens tīkls', 1, con.nets.length);
+  check(
+    'Savienoti: B katla bojājumu sedz visi katli (6,6 − 0,8)',
+    5.8,
+    con.nets[0].results[1].res.scenarios[3].avail,
+    1e-12,
+  );
+  check('Savienoti: B katla bojājums neskar patērētājus', 0, con.nets[0].results[1].res.scenarios[3].affected);
+  check('Savienoti: visi 5 bojājumi', 5, con.summary.year.count);
 });
