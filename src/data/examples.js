@@ -26,7 +26,7 @@ export const DMG_EXAMPLE = {
       restore: 5,
       svc: 19000,
       replace: 755000,
-      credit: 0,
+      credit: null,
       analyze: true,
     },
     {
@@ -44,7 +44,7 @@ export const DMG_EXAMPLE = {
       restore: 7,
       svc: 13000,
       replace: null,
-      credit: 0,
+      credit: null,
       analyze: true,
     },
     {
@@ -62,7 +62,7 @@ export const DMG_EXAMPLE = {
       restore: 8,
       svc: 11500,
       replace: null,
-      credit: 0,
+      credit: null,
       analyze: true,
     },
   ],

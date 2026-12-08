@@ -146,7 +146,8 @@ export const TIPS = {
   done: 'Cik no plānotajām preventīvajām apkopēm faktiski izpildītas laikā.',
   auto: 'Vai katlam ir automatizācijas sistēma vai attālināti nolasāma uzskaite.',
   remote: 'Vai bojājumus nosaka automātiski un tiek sūtīta attālināta trauksme.',
-  detect: 'Laiks (min) no bojājuma rašanās līdz tā konstatēšanai.',
+  detect:
+    'Vidējais laiks (min) no bojājuma rašanās līdz tā konstatēšanai – ar automātisku uzraudzību un trauksmi vai bez tās.',
   inform: 'Vai patērētāji tiks informēti par katla bojājumu (Jā = 1, Nē = 0).',
   affected:
     'Patērētāju skaits, kuru siltumapgāde tiktu pārtraukta šī katla bojājuma gadījumā. Ja tukšs, rīks to aprēķina: pieslēgtie patērētāji × (maksimālā slodze − pieejamā jauda pēc bojājuma) / maksimālā slodze; ja pieejamā jauda sedz slodzi – 0. Ievadiet vērtību tikai tad, ja zināt precīzāku skaitu.',
