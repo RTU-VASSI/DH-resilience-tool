@@ -895,24 +895,34 @@ const text = (v) => (v == null ? '' : String(v));
 
 export function dmgLoadExample() {
   clearErrors(byId('damageView'));
-  const e = DMG_EXAMPLE.sys;
-  ['year', 'funds', 'pc'].forEach((k) => (byId(SYS_FIELDS.find((f) => f.key === k).id).value = text(e[k])));
-  byId('dmg_period').value = e.period;
-  const boilers = DMG_EXAMPLE.boilers.map((b) => {
+  const e = DMG_EXAMPLE;
+  SYS_FIELDS.forEach((f) => (byId(f.id).value = text(e.shared[f.key])));
+  PARAM_FIELDS.forEach((f) => (byId(f.id).value = text(e.params[f.key] ?? CFG.damage.defaults[f.key])));
+  byId('dmg_period').value = e.shared.period;
+  const load = (l) =>
+    l
+      ? newLoad({
+          ...Object.fromEntries(LOAD_FIELDS.map((f) => [f.key, text(l[f.key])])),
+          monthly: l.monthly.map(text),
+        })
+      : newLoad();
+  const boiler = (b) => {
     const values = { name: b.name, cap: text(b.cap), analyze: b.analyze };
     BOILER_FIELDS.forEach((x) => (values[x.f] = text(b[x.f])));
     return newBoiler(values);
-  });
-  const load = newLoad({
-    qPeak: text(e.qPeak),
-    totalCap: text(e.totalCap),
-    consumers: text(e.consumers),
-    monthly: e.monthly.map(text),
-  });
-  dmgState.scenarios = [newScenario({ name: 'Esošā sistēma', load, houses: [newHouse('Katlu māja 1', boilers)] })];
+  };
+  dmgState.scenarios = e.scenarios.map((sc) =>
+    newScenario({
+      name: sc.name,
+      desc: sc.desc,
+      connected: sc.connected,
+      load: load(sc.load),
+      houses: sc.houses.map((h) => newHouse(h.name, h.boilers.map(boiler), load(h.load))),
+    }),
+  );
   renderScenarios();
   byId('dmgResults').innerHTML =
-    '<p class="small text-body-secondary">Piemēra dati ielādēti. Nospiediet „Aprēķināt noturību”. Ar „Kopēt scenāriju” var izveidot citu sistēmas variantu un salīdzināt to ar esošo.</p>';
+    '<p class="small text-body-secondary">Piemēra dati ielādēti: divas katlu mājas atsevišķos tīklos un tās pašas katlu mājas, savienotas vienā tīklā. Nospiediet „Aprēķināt noturību”.</p>';
 }
 
 // Ievaddatu saglabāšana un ielāde (CSV). Sadaļas: „sistēma” (kopīgie dati un parametri), „scenārijs N”,

@@ -1,10 +1,79 @@
-import { DMG_EXAMPLE } from '../src/data/examples.js';
 import { CFG } from '../src/data/config.js';
 import { HIST, LATEST, YEARS, dataForYearIndex } from '../src/data/history.js';
 import { IND_META, SCN_IND } from '../src/data/indicators.js';
 import { SS_SOURCES, SCN_DEFAULTS, scnScenario } from '../src/calc/scenarios.js';
 import { boundsFrom, computeIndicators } from '../src/calc/index.js';
 import { test, expect } from 'vitest';
+
+// 3. moduļa kontroldati (izmainīti, neatbilst konkrētai sistēmai); pret tiem ir kontrolvērtības tests/reference.js.
+export const DMG_REF_DATA = {
+  sys: {
+    year: 2022,
+    qPeak: 3,
+    totalCap: 5,
+    consumers: 30,
+    funds: 66500,
+    pc: 80,
+    period: 'seasons',
+    monthly: [970, 1030, 789, 531, 159, 40, 35, 34, 139, 493, 678, 1140],
+  },
+  boilers: [
+    {
+      name: '1. katls',
+      cap: 1.8,
+      year: 2020,
+      ageLimit: 30,
+      planned: 2,
+      done: 2,
+      auto: 1,
+      remote: 0,
+      detect: 5,
+      inform: 0,
+      affected: null,
+      restore: 5,
+      svc: 19000,
+      replace: 755000,
+      credit: null,
+      analyze: true,
+    },
+    {
+      name: '2. katls',
+      cap: 1.6,
+      year: 2018,
+      ageLimit: 40,
+      planned: 3,
+      done: 1,
+      auto: 1,
+      remote: 0,
+      detect: 15,
+      inform: 0,
+      affected: null,
+      restore: 7,
+      svc: 13000,
+      replace: null,
+      credit: null,
+      analyze: true,
+    },
+    {
+      name: '3. katls',
+      cap: 0.7,
+      year: 2015,
+      ageLimit: 25,
+      planned: 2,
+      done: 1,
+      auto: 1,
+      remote: 0,
+      detect: 20,
+      inform: 0,
+      affected: null,
+      restore: 8,
+      svc: 11500,
+      replace: null,
+      credit: null,
+      analyze: true,
+    },
+  ],
+};
 
 // Viens tests: skaitļiem pieļaujamā novirze tol, pārējam precīza sakritība.
 export function check(name, expected, actual, tol = 1e-9) {
@@ -15,7 +84,7 @@ export function check(name, expected, actual, tol = 1e-9) {
 }
 
 export function dmgExampleBoilers(onlyFirst) {
-  return DMG_EXAMPLE.boilers.map((b, i) => ({
+  return DMG_REF_DATA.boilers.map((b, i) => ({
     label: b.name,
     house: 'Katlu māja 1',
     cap: b.cap,
@@ -41,7 +110,7 @@ export const allOn = {};
 IND_META.forEach((m) => (allOn[m.key] = true));
 export const eqW = { S: 0.25, E: 0.25, T: 0.25, V: 0.25 };
 export const params = Object.assign({}, CFG.damage.defaults);
-export const sysY = Object.assign({}, DMG_EXAMPLE.sys, { period: 'year' });
+export const sysY = Object.assign({}, DMG_REF_DATA.sys, { period: 'year' });
 
 // Scenāriju kontrolvērtību ievade: 2024. gada dati; siltumsūknis (notekūdeņi) 25 %, nomaināmais katls 2 MW; akumulācija 2000 m3.
 export const base = {};
