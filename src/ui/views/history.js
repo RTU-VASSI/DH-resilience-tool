@@ -1,5 +1,5 @@
 // 1. modulis: noturības indekss vairāku gadu griezumā.
-import { baseline, YEARS, dataForYearIndex } from '../../data/history.js';
+import { YEARS, dataForYearIndex } from '../../data/history.js';
 import { HY_FIELDS, RISK_FIELDS, SCN_IND, CAT_NAMES, CAT_CLASS, catsOrder } from '../../data/indicators.js';
 import { boundsFrom, referenceBounds, computeIndex, computeIndicators } from '../../calc/index.js';
 import { rowsFromYears, yearsFromRows } from '../../io/historyInputs.js';
@@ -69,12 +69,24 @@ function addYear(label, data) {
   CUSTOM_YEARS['custom_' + ++customSeq] = { label, data };
 }
 
+// Piemēra vērtības: visus piemēra gadus pievieno salīdzinājumam kā lietotāja gadus, lai tos var mainīt vai noņemt.
 export function hyLoadExample() {
-  byId('hy_label').value = '2025 (piemērs)';
-  HY_FIELDS.forEach((f) => (byId('hy_' + f.key).value = baseline[f.key]));
+  Object.keys(CUSTOM_YEARS).forEach((id) => CUSTOM_YEARS[id].example && delete CUSTOM_YEARS[id]);
+  YEARS.forEach((y, i) => {
+    addYear(String(y), dataForYearIndex(i));
+    CUSTOM_YEARS['custom_' + customSeq].example = true;
+  });
+  byId('hy_label').value = '';
+  HY_FIELDS.forEach((f) => (byId('hy_' + f.key).value = ''));
+  setRisks('hy', null);
   fuelSelSync('hy');
   clearErrors(byId('historyView'));
-  byId('hyMsg').innerHTML = '';
+  infoMessage(
+    byId('hyMsg'),
+    `Pievienoti piemēra gadi ${YEARS[0]}–${YEARS[YEARS.length - 1]} (${YEARS.length}). Tos var noņemt ar ✕ vai papildināt ar saviem gadiem.`,
+  );
+  renderYearChips();
+  renderYearComparison();
 }
 
 export function addCustomYear() {
