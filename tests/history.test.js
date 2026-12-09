@@ -1,5 +1,5 @@
 import { describe } from 'vitest';
-import { YEARS, dataForYearIndex } from '../src/data/history.js';
+import { YEARS, dataForYearIndex, risksForYearIndex } from '../src/data/history.js';
 import { boundsFrom, referenceBounds, computeIndex, computeIndicators, normalize } from '../src/calc/index.js';
 import { check, allOn, eqW, exampleBounds } from './fixtures.js';
 import { REF, BOUNDS_REF } from './reference.js';
@@ -39,4 +39,18 @@ describe('Viena gada indekss pret atsauces skalu', () => {
   check('Indekss ir robežās 0–1', true, one.total > 0 && one.total < 1);
   check('T1: zudumi pret skalu 5–30 %', 1 - (raw.T1 - 5) / 25, one.norm.T1);
   Object.keys(BOUNDS_REF).forEach((k) => check(`${k}: skala ir definēta`, true, ref[k].max > ref[k].min));
+});
+
+describe('Piemēra drošības riski', () => {
+  const sum = (i) => Object.values(risksForYearIndex(i)).reduce((a, b) => a + b, 0);
+  YEARS.forEach((y, i) => {
+    const r = risksForYearIndex(i);
+    check(`${y}: novērtēti visi seši riski`, 'D1,D2,D3,D4,D5,D6', Object.keys(r).sort().join(','));
+    check(
+      `${y}: vērtības skalā 1–3`,
+      true,
+      Object.values(r).every((v) => v >= 1 && v <= 3),
+    );
+  });
+  check('no 2022. gada riski augstāki', true, sum(YEARS.indexOf(2022)) > sum(YEARS.indexOf(2021)));
 });

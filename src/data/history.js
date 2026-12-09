@@ -23,6 +23,13 @@ export const HIST = {
   elSilt: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   elCOP: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 };
+// Piemēra drošības riski (D1–D6, skala 1–3) 1. modulim; no 2022. gada situācija pasliktinās.
+const RISKS_BEFORE = { D1: 1, D2: 1, D3: 2, D4: 2, D5: 1, D6: 2 };
+const RISKS_FROM_2022 = { D1: 2, D2: 1, D3: 2, D4: 3, D5: 2, D6: 2 };
+export function risksForYearIndex(i) {
+  return { ...(YEARS[i] >= 2022 ? RISKS_FROM_2022 : RISKS_BEFORE) };
+}
+
 export const LATEST = 10; // indekss 2024. gadam HIST masīvos
 export const YEARS = [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
 

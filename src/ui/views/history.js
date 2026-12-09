@@ -1,5 +1,5 @@
 // 1. modulis: noturības indekss vairāku gadu griezumā.
-import { YEARS, dataForYearIndex } from '../../data/history.js';
+import { YEARS, dataForYearIndex, risksForYearIndex } from '../../data/history.js';
 import { HY_FIELDS, RISK_FIELDS, SCN_IND, CAT_NAMES, CAT_CLASS, catsOrder } from '../../data/indicators.js';
 import { boundsFrom, referenceBounds, computeIndex, computeIndicators } from '../../calc/index.js';
 import { rowsFromYears, yearsFromRows } from '../../io/historyInputs.js';
@@ -53,12 +53,17 @@ function renderYearChips() {
     .join('');
 }
 
+// 1. moduļa piemēra gads ar novērtētiem drošības riskiem
+function exampleYear(i) {
+  return { ...dataForYearIndex(i), risks: risksForYearIndex(i) };
+}
+
 function selectedEntryIds() {
   // Piemēru un lietotāja gadus nerāda kopā, lai viens uzņēmums neietekmētu otra normalizāciju.
   return showExample ? YEARS.map((_, i) => 'hist_' + i) : Object.keys(CUSTOM_YEARS);
 }
 function dataForEntryId(id) {
-  return id.startsWith('hist_') ? dataForYearIndex(parseInt(id.split('_')[1])) : CUSTOM_YEARS[id].data;
+  return id.startsWith('hist_') ? exampleYear(parseInt(id.split('_')[1])) : CUSTOM_YEARS[id].data;
 }
 function labelForEntryId(id) {
   return id.startsWith('hist_') ? String(YEARS[parseInt(id.split('_')[1])]) : CUSTOM_YEARS[id].label;
@@ -73,7 +78,7 @@ function addYear(label, data) {
 export function hyLoadExample() {
   Object.keys(CUSTOM_YEARS).forEach((id) => CUSTOM_YEARS[id].example && delete CUSTOM_YEARS[id]);
   YEARS.forEach((y, i) => {
-    addYear(String(y), dataForYearIndex(i));
+    addYear(String(y), exampleYear(i));
     CUSTOM_YEARS['custom_' + customSeq].example = true;
   });
   byId('hy_label').value = '';
