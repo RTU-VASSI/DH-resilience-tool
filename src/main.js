@@ -41,7 +41,6 @@ registerActions({
     importInputs(mod);
   },
   exportInputs,
-  toggleExample: history.toggleExample,
   hyLoadExample: history.hyLoadExample,
   addCustomYear: history.addCustomYear,
   removeCustomYear: history.removeCustomYear,

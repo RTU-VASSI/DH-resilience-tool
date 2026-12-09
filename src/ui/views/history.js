@@ -24,7 +24,6 @@ import { clearErrors, showErrors, fieldError, infoMessage } from '../validation.
 
 export const CUSTOM_YEARS = {}; // id → { label, data }
 let customSeq = 0;
-let showExample = false;
 let lineChart = null;
 let barChart = null;
 
@@ -60,17 +59,16 @@ function exampleYear(i) {
 
 function selectedEntryIds() {
   // Piemēru un lietotāja gadus nerāda kopā, lai viens uzņēmums neietekmētu otra normalizāciju.
-  return showExample ? YEARS.map((_, i) => 'hist_' + i) : Object.keys(CUSTOM_YEARS);
+  return Object.keys(CUSTOM_YEARS);
 }
 function dataForEntryId(id) {
-  return id.startsWith('hist_') ? exampleYear(parseInt(id.split('_')[1])) : CUSTOM_YEARS[id].data;
+  return CUSTOM_YEARS[id].data;
 }
 function labelForEntryId(id) {
-  return id.startsWith('hist_') ? String(YEARS[parseInt(id.split('_')[1])]) : CUSTOM_YEARS[id].label;
+  return CUSTOM_YEARS[id].label;
 }
 
 function addYear(label, data) {
-  setExample(false);
   CUSTOM_YEARS['custom_' + ++customSeq] = { label, data };
 }
 
@@ -92,6 +90,7 @@ export function hyLoadExample() {
   );
   renderYearChips();
   renderYearComparison();
+  byId('yearResultsArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 export function addCustomYear() {
@@ -140,15 +139,6 @@ export function removeCustomYear(id) {
   renderYearComparison();
 }
 
-function setExample(on) {
-  showExample = on;
-  byId('exampleBtn').textContent = on ? 'Paslēpt novērtējuma piemēru' : 'Rādīt novērtējuma piemēru';
-}
-export function toggleExample() {
-  setExample(!showExample);
-  renderYearComparison();
-}
-
 // Ievaddatu saglabāšana un ielāde (CSV): visi pievienotie gadi.
 export const historyInputs = {
   messageId: 'hyMsg',
@@ -191,7 +181,7 @@ export function renderYearComparison() {
   lineChart = barChart = null;
   if (selected.length === 0) {
     area.innerHTML =
-      '<p class="small text-body-secondary">Lai redzētu rezultātus, pievienojiet savu gadu vai nospiediet „Rādīt novērtējuma piemēru”.</p>';
+      '<p class="small text-body-secondary">Lai redzētu rezultātus, pievienojiet savu gadu vai nospiediet „Ielādēt novērtējuma piemēru”.</p>';
     return;
   }
 
@@ -208,10 +198,11 @@ export function renderYearComparison() {
     res: computeIndex(raws[i], included, weights, bounds, meta),
   }));
 
-  let html = `<h3>${showExample ? 'Novērtējuma piemērs' : single ? 'Viena gada noturības indekss' : 'Gadu salīdzinājums'}${single ? '' : ` (${results.length})`}</h3>`;
-  if (showExample) {
-    html += `<p class="small text-body-secondary">Rādīti izmainīti piemēra dati, nevis konkrēts uzņēmums.${Object.keys(CUSTOM_YEARS).length ? ' Jūsu pievienotie gadi ir saglabāti; lai tos redzētu, nospiediet „Paslēpt novērtējuma piemēru”.' : ''}</p>`;
-  } else if (results.length === 2) {
+  const hasExample = selected.some((id) => CUSTOM_YEARS[id].example);
+  let html = `<h3>${single ? 'Viena gada noturības indekss' : 'Gadu salīdzinājums'}${single ? '' : ` (${results.length})`}</h3>`;
+  if (hasExample)
+    html += `<p class="small text-body-secondary">Salīdzinājumā ir izmainīti piemēra dati, nevis konkrēts uzņēmums. Piemēra gadus var noņemt ar ✕ pie gada nosaukuma.</p>`;
+  if (results.length === 2) {
     html += `<div class="alert alert-warning">Salīdzināti tikai divi gadi, tāpēc katrs rādītājs, kas atšķiras, vienā gadā ir 0 un otrā 1. Ticamākam rezultātam pievienojiet vismaz 3–5 gadus.</div>`;
   }
   if (!single)
@@ -238,14 +229,14 @@ export function renderYearComparison() {
     rows: selected
       .map((id, i) => ({
         label: results[i].year,
-        example: id.startsWith('hist_'),
+        example: !!CUSTOM_YEARS[id].example,
         data: dataForEntryId(id),
         raw: raws[i],
         res: results[i].res,
       }))
       .filter((r) => !r.example),
   };
-  area.innerHTML = html + (showExample ? '' : exportBarHTML('hist'));
+  area.innerHTML = html + (EXPORT.hist.rows.length ? exportBarHTML('hist') : '');
 
   const labels = results.map((r) => r.year);
   const axis = (text) => ({
