@@ -121,6 +121,15 @@ export function buildWeightSliders(containerId, prefix) {
   });
   updateWeightSum(prefix);
 }
+// Visām kategorijām vienādi svari (tie ir arī noklusējuma svari 1. un 2. modulī).
+export function resetWeights(prefix) {
+  const v = 1 / catsOrder.length;
+  catsOrder.forEach((cat) => {
+    document.getElementById(`${prefix}_w_${cat}`).value = v;
+    document.getElementById(`${prefix}_wval_${cat}`).textContent = v.toFixed(2);
+  });
+  updateWeightSum(prefix);
+}
 function updateWeightSum(prefix) {
   const sum = catsOrder.reduce((t, c) => t + parseFloat(document.getElementById(`${prefix}_w_${c}`).value), 0);
   document.getElementById(`${prefix}_wSum`).textContent = weightSumText(sum);

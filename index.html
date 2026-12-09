@@ -152,7 +152,17 @@
           <div class="card card-body mb-3">
             <h3>Kategoriju svari</h3>
             <div class="row g-3" id="hist_weightSliders"></div>
-            <div class="small text-body-secondary mt-1" id="hist_wSum"></div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+              <div class="small text-body-secondary me-auto" id="hist_wSum"></div>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                data-action="resetWeights"
+                data-args='["hist"]'
+              >
+                Vienādi svari
+              </button>
+            </div>
           </div>
 
           <div class="text-center my-4">
@@ -243,7 +253,17 @@
           <div class="card card-body mb-3">
             <h3>Kategoriju svari</h3>
             <div class="row g-3" id="tech_weightSliders"></div>
-            <div class="small text-body-secondary mt-1" id="tech_wSum"></div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+              <div class="small text-body-secondary me-auto" id="tech_wSum"></div>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                data-action="resetWeights"
+                data-args='["tech"]'
+              >
+                Vienādi svari
+              </button>
+            </div>
           </div>
 
           <div class="text-center my-4">
@@ -344,7 +364,15 @@
           <div class="card card-body mb-3">
             <h3>Kategoriju svari</h3>
             <div class="row g-3" id="dmgWeightSliders"></div>
-            <div class="small text-body-secondary mt-1" id="dmg_wsum"></div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+              <div class="small text-body-secondary me-auto" id="dmg_wsum"></div>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-action="dmgEqualWeights">
+                Vienādi svari
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-action="dmgDefaultCatWeights">
+                Noklusējuma svari
+              </button>
+            </div>
           </div>
 
           <div class="text-center my-4">

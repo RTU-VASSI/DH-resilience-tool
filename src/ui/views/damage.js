@@ -195,6 +195,22 @@ function buildSelection() {
   );
   updateWeightSum();
 }
+function setCatWeights(valueOf) {
+  DMG_CATS.forEach((g) => {
+    const v = valueOf(g);
+    byId('dmg_w_' + g.k).value = v;
+    byId('dmg_wval_' + g.k).textContent = v.toFixed(2);
+  });
+  updateWeightSum();
+}
+// Vienādi kategoriju svari (katrai kategorijai 1/3)
+export function dmgEqualWeights() {
+  setCatWeights(() => 1 / DMG_CATS.length);
+}
+// Metodikas noklusējums: katram rādītājam vienāds svars (kategorijas svars ∝ rādītāju skaitam)
+export function dmgDefaultCatWeights() {
+  setCatWeights((g) => catDefault(g.c));
+}
 function updateWeightSum() {
   const sum = DMG_CATS.reduce((s, g) => s + parseFloat(byId('dmg_w_' + g.k).value), 0);
   byId('dmg_wsum').textContent = weightSumText(sum);

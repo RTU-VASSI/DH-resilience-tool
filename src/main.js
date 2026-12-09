@@ -5,6 +5,7 @@ import { initTips } from './ui/tooltip.js';
 import { exportDownload } from './ui/csv.js';
 import { initValidation } from './ui/validation.js';
 import { exportInputs, importInputs, initInputFiles } from './ui/inputFiles.js';
+import { resetWeights } from './ui/fields.js';
 import faviconUrl from './assets/favicon.png';
 import { SOURCES_HTML } from './data/sources.js';
 import * as history from './ui/views/history.js';
@@ -64,6 +65,9 @@ registerActions({
   dmgRemoveBoiler: damage.dmgRemoveBoiler,
   dmgDupBoiler: damage.dmgDupBoiler,
   dmgRender: damage.dmgRender,
+  dmgEqualWeights: damage.dmgEqualWeights,
+  dmgDefaultCatWeights: damage.dmgDefaultCatWeights,
+  resetWeights,
 });
 
 document.querySelectorAll('[data-sources]').forEach((el) => (el.innerHTML = SOURCES_HTML));
