@@ -785,6 +785,15 @@ function networkHTML(net, key, seasonal, params, jobs) {
   return html;
 }
 
+// Kopsavilkuma šūnas: diapazons mazākā – lielākā vērtība starp scenārija bojājuma gadījumiem
+const range = (a, b, f) => (a === b ? f(a) : `${f(a)} – ${f(b)}`);
+function summaryCells(m) {
+  if (!m) return '<td>–</td><td>–</td><td>–</td>';
+  return `<td class="text-end text-nowrap">${range(m.eMin, m.eMax, (v) => num(v, 3))}</td>
+    <td class="text-end text-nowrap">${range(m.icMin, m.icMax, (v) => num(v))}</td>
+    <td class="text-end text-nowrap">${range(m.min, m.max, bandBadge)}</td>`;
+}
+
 let charts = [];
 export function dmgRender() {
   const area = byId('dmgResults');
@@ -804,11 +813,11 @@ export function dmgRender() {
 
   // 1. Scenāriju kopsavilkums
   let html = `<h3>Scenāriju kopsavilkums (${comp.length})</h3>
-    <p class="small text-body-secondary">Zemākā un augstākā relatīvā noturība (0–1) starp visiem scenārija katlu bojājumu gadījumiem.</p>
+    <p class="small text-body-secondary">Visu scenārija katlu bojājumu gadījumu diapazons (mazākā – lielākā vērtība): 1. funkcionalitātes zudumi (0–1), 2. ekonomiskie zaudējumi (EUR) un 3. relatīvā noturība (0–1). Sīkāk par katru bojājuma gadījumu – sadaļā „Rezultāti pa scenārijiem”.</p>
     <div class="table-responsive"><table class="${TABLE}"><thead>
     <tr><th rowspan="2">Scenārijs</th><th rowspan="2">Tīkls</th><th rowspan="2">Uzstādītā jauda, MW</th><th rowspan="2">Maksimālā slodze, MW</th><th rowspan="2">Bojājumi</th>
-      ${periods.map((p) => `<th colspan="2" class="text-center" style="border-bottom:3px solid ${SEASON_COLOR[p]}">${periodLabel(p)}</th>`).join('')}</tr>
-    <tr>${periods.map(() => '<th>Zemākā relatīvā noturība</th><th>Augstākā relatīvā noturība</th>').join('')}</tr></thead><tbody>
+      ${periods.map((p) => `<th colspan="3" class="text-center" style="border-bottom:3px solid ${SEASON_COLOR[p]}">${periodLabel(p)}</th>`).join('')}</tr>
+    <tr>${periods.map(() => '<th>1. Funkcionalitātes zudumi (0–1)</th><th>2. Ekonomiskie zaudējumi, EUR</th><th>3. Relatīvā noturība (0–1)</th>').join('')}</tr></thead><tbody>
     ${comp
       .map(
         (
@@ -818,10 +827,12 @@ export function dmgRender() {
         <td>${c.def.connected ? 'savienots' : `atsevišķi (${c.nets.length})`}</td>
         <td class="text-end">${num(c.totalCap, 2)}</td><td class="text-end">${num(c.qPeak, 2)}</td>
         <td class="text-end">${c.summary[periods[0]] ? c.summary[periods[0]].count : 0}</td>
-        ${periods.map((p) => (c.summary[p] ? `<td class="text-end">${bandBadge(c.summary[p].min)}</td><td class="text-end">${bandBadge(c.summary[p].max)}</td>` : '<td>–</td><td>–</td>')).join('')}</tr>`,
+        ${periods.map((p) => summaryCells(c.summary[p])).join('')}</tr>`,
       )
       .join('')}
     </tbody></table></div>
+    <div class="chart-box my-3"><canvas id="dmgChartE"></canvas></div>
+    <div class="chart-box my-3"><canvas id="dmgChartIC"></canvas></div>
     <div class="chart-box my-3"><canvas id="dmgChartScn"></canvas></div>`;
   const bandRows = CFG.bands
     .map((b, i) => {
@@ -832,6 +843,38 @@ export function dmgRender() {
     .join('');
   html += `<details class="mb-3"><summary>Relatīvās noturības līmeņi</summary>
     <table class="${TABLE} w-auto mt-2"><thead><tr><th>Relatīvā noturība</th><th>Nozīme</th></tr></thead><tbody>${bandRows}</tbody></table></details>`;
+  const worstChart = (id, key, what, title, yTitle, max) =>
+    jobs.push([
+      id,
+      {
+        type: 'bar',
+        data: {
+          labels: comp.map((c) => short(c.def.name, 30)),
+          datasets: periods.map((p) => ({
+            label: `${periodLabel(p)}: ${what}`,
+            data: comp.map((c) => (c.summary[p] ? c.summary[p][key] : null)),
+            backgroundColor: SEASON_COLOR[p],
+          })),
+        },
+        options: chartOptions(title, yTitle, max, true),
+      },
+    ]);
+  worstChart(
+    'dmgChartE',
+    'eMax',
+    'lielākie funkcionalitātes zudumi',
+    '1. Lielākie funkcionalitātes zudumi pa scenārijiem',
+    'indekss (0–1)',
+    1,
+  );
+  worstChart(
+    'dmgChartIC',
+    'icMax',
+    'lielākie ekonomiskie zaudējumi',
+    '2. Lielākie ekonomiskie zaudējumi pa scenārijiem',
+    'EUR',
+    null,
+  );
   jobs.push([
     'dmgChartScn',
     {
@@ -848,7 +891,7 @@ export function dmgRender() {
           ...limitLines(comp.length),
         ],
       },
-      options: chartOptions('Zemākā relatīvā noturība pa scenārijiem', 'indekss (0–1)', 1, true),
+      options: chartOptions('3. Zemākā relatīvā noturība pa scenārijiem', 'indekss (0–1)', 1, true),
     },
   ]);
 

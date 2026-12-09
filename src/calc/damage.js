@@ -258,8 +258,18 @@ export function dmgComputeScenario(scn, shared, params, periods) {
   }));
   const summary = {};
   periods.forEach((p, k) => {
-    const R = nets.flatMap((n) => n.results[k].res.scenarios.map((s) => s.R));
-    summary[p] = R.length ? { min: Math.min(...R), max: Math.max(...R), count: R.length } : null;
+    const sc = nets.flatMap((n) => n.results[k].res.scenarios);
+    const range = (key) => {
+      const v = sc.map((s) => s[key]);
+      return [Math.min(...v), Math.max(...v)];
+    };
+    if (!sc.length) summary[p] = null;
+    else {
+      const [min, max] = range('R');
+      const [eMin, eMax] = range('E');
+      const [icMin, icMax] = range('IC');
+      summary[p] = { min, max, eMin, eMax, icMin, icMax, count: sc.length };
+    }
   });
   const sum = (f) => nets.reduce((s, n) => s + f(n), 0);
   return {

@@ -195,10 +195,16 @@ function buildCsv(mod) {
     L.push(
       csvRow(
         ['Scenārijs', 'Uzstādītā jauda, MW', 'Maksimālā slodze, MW'].concat(
-          ...E.periods.map((p) => [
-            DMG_PERIODS[p].label + ': zemākā relatīvā noturība',
-            DMG_PERIODS[p].label + ': augstākā relatīvā noturība',
-          ]),
+          ...E.periods.map((p) =>
+            [
+              'mazākie funkcionalitātes zudumi (0–1)',
+              'lielākie funkcionalitātes zudumi (0–1)',
+              'mazākie ekonomiskie zaudējumi, EUR',
+              'lielākie ekonomiskie zaudējumi, EUR',
+              'zemākā relatīvā noturība',
+              'augstākā relatīvā noturība',
+            ].map((t) => DMG_PERIODS[p].label + ': ' + t),
+          ),
         ),
       ),
     );
@@ -206,7 +212,10 @@ function buildCsv(mod) {
       L.push(
         csvRow(
           [c.def.name, c.totalCap, c.qPeak].concat(
-            ...E.periods.map((p) => (c.summary[p] ? [c.summary[p].min, c.summary[p].max] : ['', ''])),
+            ...E.periods.map((p) => {
+              const m = c.summary[p];
+              return m ? [m.eMin, m.eMax, m.icMin, m.icMax, m.min, m.max] : Array(6).fill('');
+            }),
           ),
         ),
       ),
