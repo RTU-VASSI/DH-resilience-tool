@@ -166,3 +166,16 @@ describe('3. moduļa piemērs rīkā', () => {
     res.every((r) => r.summary.year.min >= 0 && r.summary.year.max <= 1),
   );
 });
+
+describe('Scenāriju kopsavilkums: funkcionalitātes un ekonomiskie zaudējumi', () => {
+  const periods = ['year'];
+  const res = DMG_EXAMPLE.scenarios.map((s) => dmgComputeScenario(s, DMG_EXAMPLE.shared, DMG_EXAMPLE.params, periods));
+  res.forEach((r, i) => {
+    const sc = r.nets.flatMap((n) => n.results[0].res.scenarios);
+    const m = r.summary.year;
+    check(`Scenārijs ${i + 1}: lielākie funkcionalitātes zudumi`, Math.max(...sc.map((s) => s.E)), m.eMax);
+    check(`Scenārijs ${i + 1}: mazākie funkcionalitātes zudumi`, Math.min(...sc.map((s) => s.E)), m.eMin);
+    check(`Scenārijs ${i + 1}: lielākie ekonomiskie zaudējumi`, Math.max(...sc.map((s) => s.IC)), m.icMax);
+    check(`Scenārijs ${i + 1}: mazākie ekonomiskie zaudējumi`, Math.min(...sc.map((s) => s.IC)), m.icMin);
+  });
+});
